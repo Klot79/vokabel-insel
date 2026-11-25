@@ -1,10 +1,10 @@
-import { Store, Device, isCloud } from "./store.js?v=20261121a";
-import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261121a";
-import { art, hat } from "./art.js?v=20261121a";
-import { currentGoal, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261121a";
-import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261121a";
-import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261121a";
-import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261121a";
+import { Store, Device, isCloud } from "./store.js?v=20261123b";
+import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261123b";
+import { art, hat } from "./art.js?v=20261123b";
+import { currentGoal, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261123b";
+import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261123b";
+import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261123b";
+import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261123b";
 
 // ---- Bilder speichern (hohe Auflösung, wenn der Online-Bildspeicher eingerichtet ist) ----
 async function storeImageFile(fileOrBlob) {
@@ -51,7 +51,7 @@ function searchImage(query, { title = "Bild suchen", alt = [], series = false } 
   });
 }
 const searchTerm = s => stripArticle(norm(String(s || "").split(/[\/;]/)[0]));
-import { say } from "./speech.js?v=20261121a";
+import { say } from "./speech.js?v=20261123b";
 
 const T = { cls: null, tab: "overview", students: [], lessons: [], progs: {}, back: null };
 // Fortschritt zurücksetzen: neuer Stand mit neuer Kennung – ein noch angemeldetes Kinder-Gerät
@@ -830,9 +830,12 @@ function settings(el) {
       <input class="input" id="lnk" value="${esc(link)}" readonly>
       <div class="row"><button class="btn blue small" id="cp">Link kopieren</button><button class="btn ghost small" id="keyf">⬇ Als Datei sichern</button>${qr ? `<button class="btn ghost small" id="qrp">🖨 QR-Code drucken</button>` : ""}</div>
       <p class="small muted" style="margin:0">Namen, Lernhilfen, Bild-PINs und Wochenberichte werden auf dem Gerät verschlüsselt. Den Schlüssel enthält <b>nur dieser Link</b> – die Datenbank (Supabase) und GitHub sehen ihn nie. <b>Gut aufbewahren und nicht öffentlich teilen.</b> Ohne Link lassen sich die Namen nicht wiederherstellen (Lernfortschritt und Lektionen bleiben).</p>
-      <h2 style="margin-top:8px">Lehrer-PIN ändern</h2>
-      <div class="field"><label for="np1">Neue PIN</label><input class="input" id="np1" type="password" inputmode="numeric" autocomplete="new-password"></div>
-      <button class="btn ghost small" id="pinsv" style="justify-self:start">PIN ändern</button>
+      <h2 style="margin-top:8px">🔑 Lehrer-PIN ändern</h2>
+      <div class="field"><label for="np0">Jetzige PIN</label><input class="input" id="np0" type="password" inputmode="numeric" autocomplete="current-password"></div>
+      <div class="field"><label for="np1">Neue PIN (mindestens 4 Ziffern)</label><input class="input" id="np1" type="password" inputmode="numeric" autocomplete="new-password"></div>
+      <div class="field"><label for="np2">Neue PIN wiederholen</label><input class="input" id="np2" type="password" inputmode="numeric" autocomplete="new-password"></div>
+      <label class="check small"><input type="checkbox" id="npShow"> PINs anzeigen</label>
+      <div class="row"><button class="btn green small" id="pinsv">PIN ändern</button><span id="pinMsg" class="small"></span></div>
     </div>
     <div class="t-panel"><h2>Sicherung</h2>
       <p class="small muted" style="margin:0">Alle Lektionen, Kinder und Fortschritte als Datei sichern oder wiederherstellen. Die Datei enthält die Namen <b>unverschlüsselt</b> – nur auf deinem Gerät aufbewahren.</p>
@@ -888,10 +891,23 @@ function settings(el) {
       : "⚠️ Bildspeicher noch nicht eingerichtet: Bilder werden verkleinert gespeichert. Zum Einrichten in Supabase im SQL Editor die Datei <b>supabase/setup-bilder.sql</b> ausführen.";
   });
   $("#cp").onclick = async () => { try { await navigator.clipboard.writeText(link); toast("Link kopiert."); } catch { $("#lnk").select(); toast("Bitte den markierten Link kopieren."); } };
+  // PIN ändern: jetzige PIN prüfen, neue PIN zweimal gleich eingeben
+  $("#npShow").onchange = e => ["#np0", "#np1", "#np2"].forEach(id => { $(id).type = e.target.checked ? "text" : "password"; });
   $("#pinsv").onclick = async () => {
-    const p = $("#np1").value.trim(); if (!/^\d{4,}$/.test(p)) return toast("Die PIN braucht mindestens 4 Ziffern.");
-    const nh = await sha(`${Store.code}#teacher#${p}`);
-    T.cls = { ...T.cls, teacherPinHash: nh }; await Store.put("class", "main", T.cls); Store.teacherHash = nh; $("#np1").value = ""; toast("PIN geändert ✔");
+    const msg = (txt, ok = false) => { $("#pinMsg").innerHTML = `<b style="color:${ok ? "#2b8a3e" : "#c92a2a"}">${esc(txt)}</b>`; };
+    const old = $("#np0").value.trim(), p = $("#np1").value.trim(), p2 = $("#np2").value.trim();
+    if (!old) { $("#np0").focus(); return msg("Bitte zuerst die jetzige PIN eingeben."); }
+    if ((await sha(`${Store.code}#teacher#${old}`)) !== Store.teacherHash) { $("#np0").value = ""; $("#np0").focus(); return msg("Die jetzige PIN stimmt nicht."); }
+    if (!/^\d{4,}$/.test(p)) { $("#np1").focus(); return msg("Die neue PIN braucht mindestens 4 Ziffern (nur Zahlen)."); }
+    if (p !== p2) { $("#np2").value = ""; $("#np2").focus(); return msg("Die beiden neuen PINs sind nicht gleich."); }
+    if (p === old) return msg("Die neue PIN ist dieselbe wie die alte.");
+    if (!await confirmBox(`Lehrer-PIN jetzt ändern? Merke dir die neue PIN gut – ab sofort meldest du dich damit an (auf allen Geräten).`, "PIN ändern")) return;
+    try {
+      const nh = await sha(`${Store.code}#teacher#${p}`);
+      T.cls = { ...T.cls, teacherPinHash: nh }; await Store.put("class", "main", T.cls); Store.teacherHash = nh;
+      ["#np0", "#np1", "#np2"].forEach(id => { $(id).value = ""; });
+      msg("PIN geändert ✔", true); toast("Lehrer-PIN geändert ✔");
+    } catch (e) { msg("Ändern fehlgeschlagen: " + e.message); }
   };
   $("#exp").onclick = async () => {
     const data = { app: "vokabel-insel", version: 1, code: Store.code, exported: new Date().toISOString(), class: T.cls, students: T.students, lessons: T.lessons, progress: Object.entries(T.progs).map(([id, p]) => ({ ...p, id })) };
@@ -1037,15 +1053,24 @@ function showReport(r, live = false) {
 const ACT_INFO = {
   learn: ["📘", "Lernen"], test: ["📝", "Testen"], shower: ["🚿", "Vokabeldusche"], rec: ["🎙️", "Meine Vokabeldusche"],
   memory: ["🃏", "Memory"], match: ["📌", "Post-its zuordnen"], sort: ["🧺", "Sortieren"], blitz: ["⚡", "Blitzrunde"],
+  flash: ["👁️", "Blitzlesen"],
   snake: ["🐍", "Schlangensätze"], typo: ["🔍", "Finde den Fehler"], leaf: ["🍃", "Löcher im Wort"], cross: ["✏️", "Kreuzworträtsel"],
   hang: ["🎈", "Ballon-Raten"], net: ["💡", "Wortnetz"], words: ["🔭", "Wörter ansehen / malen"], paper: ["🖨️", "Test für zu Hause"],
   move: ["🤸", "Bewegungsrunde"], other: ["•", "Sonstiges"],
 };
+// Bereiche mit eigener Farbe – so lassen sich Klasse und Kinder auf einen Blick vergleichen
+const CATS = [
+  { k: "lern", name: "Lernen & Testen", ic: "📘", col: "#1c7ed6", acts: ["learn", "test"] },
+  { k: "hoer", name: "Hören & Sprechen", ic: "🎧", col: "#f08c00", acts: ["shower", "rec", "move"] },
+  { k: "spiel", name: "Spiele", ic: "🎲", col: "#7048e8", acts: ["memory", "match", "sort", "blitz", "flash"] },
+  { k: "raet", name: "Rätsel & Wortspiele", ic: "🧩", col: "#2f9e44", acts: ["snake", "typo", "leaf", "cross", "hang"] },
+  { k: "schr", name: "Schreiben & Malen", ic: "✏️", col: "#e64980", acts: ["net", "words", "paper"] },
+  { k: "rest", name: "Sonstiges", ic: "•", col: "#adb5bd", acts: ["other"] },
+];
 const HOW_INFO = {
   write: ["✍️", "Aus dem Kopf geschrieben", "schriftlich"], copy: ["📄", "Abgeschrieben", "schriftlich"], scramble: ["🔤", "Buchstaben gelegt", "schriftlich"],
-  speak: ["🗣️", "Gesprochen (Mikrofon)", "mündlich"], cards: ["🃏", "Lernkarten (selbst eingeschätzt)", "Karten"], choice: ["☑️", "Auswahl / Wiedererkennen", "Auswahl"],
+  speak: ["🗣️", "Ins Mikrofon gesprochen", "mündlich"], cards: ["🃏", "Lernkarten (selbst eingeschätzt)", "andere"], choice: ["☑️", "Auswahl / Wiedererkennen", "andere"],
 };
-// Übungen, die vor allem mündlich sind (Hören und Sprechen)
 const ORAL_ACTS = new Set(["shower", "rec", "move"]);
 const STAT_START = "2026-11-21";   // ab hier werden Übungen und Antwortarten einzeln gezählt
 
@@ -1055,7 +1080,6 @@ function statDays(period) {
   if (period === "4w") { const from = todayStr(new Date(Date.now() - 27 * DAY)); return k => k >= from && k <= today; }
   return () => true;
 }
-// Fasst die Tage eines Kindes im Zeitraum zusammen
 function kidStats(p, inRange) {
   const out = { sec: 0, ans: 0, ok: 0, days: 0, act: {}, how: {} };
   for (const [k, d] of Object.entries(p.days || {})) {
@@ -1069,67 +1093,88 @@ function kidStats(p, inRange) {
   out.written = sum(["write", "copy", "scramble"]);
   out.oral = sum(["speak"]);
   out.oralMin = Math.round([...ORAL_ACTS].reduce((a, k) => a + (out.act[k]?.sec || 0), 0) / 60);
-  const top = Object.entries(out.act).filter(([k]) => k !== "other").sort((a, b) => b[1].sec - a[1].sec)[0];
+  out.cat = Object.fromEntries(CATS.map(c => [c.k, c.acts.reduce((a, k) => a + (out.act[k]?.sec || 0), 0)]));
+  const top = Object.entries(out.act).filter(([k]) => k !== "other" && out.act[k].n).sort((a, b) => b[1].sec - a[1].sec || b[1].n - a[1].n)[0];
   out.top = top ? top[0] : null;
   return out;
 }
 const pct = (a, b) => (b ? Math.round(a / b * 100) : null);
 const minOf = sec => Math.round(sec / 60);
-const sbar = (v, max, cls = "") => `<span class="sbar ${cls}"><i style="width:${max ? Math.max(2, Math.round(v / max * 100)) : 0}%"></i></span>`;
-
-function actTable(act, kidsUsing) {
-  const rows = Object.entries(ACT_INFO).map(([k, [ic, name]]) => ({ k, ic, name, ...(act[k] || { n: 0, sec: 0, ans: 0, ok: 0 }), kids: kidsUsing ? kidsUsing[k] || 0 : null }))
-    .filter(r => r.n > 0 || ["learn", "test"].includes(r.k)).sort((a, b) => b.sec - a.sec || b.n - a.n);
-  const max = Math.max(1, ...rows.map(r => r.sec));
-  if (!rows.some(r => r.n)) return `<p class="muted" style="margin:0">Noch keine Daten im gewählten Zeitraum.</p>`;
-  return `<div class="tbl-wrap"><table class="tbl stat-tbl"><thead><tr><th>Lernmöglichkeit</th>${kidsUsing ? "<th>Kinder</th>" : ""}<th>Mal</th><th>Minuten</th><th>Treffer</th><th></th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${r.ic} ${esc(r.name)}${ORAL_ACTS.has(r.k) ? ` <span class="pill">mündlich</span>` : ""}</td>${kidsUsing ? `<td>${r.kids}</td>` : ""}<td>${r.n}</td><td>${minOf(r.sec)}</td><td>${r.ans ? pct(r.ok, r.ans) + " %" : "–"}</td><td class="bar-cell">${sbar(r.sec, max)}</td></tr>`).join("")}
-  </tbody></table></div>`;
+const minTxt = sec => (sec > 0 && sec < 60 ? "< 1" : String(minOf(sec)));
+const sbar = (v, max, col) => `<span class="sbar"><i style="width:${max && v ? Math.max(3, Math.round(v / max * 100)) : 0}%;${col ? `background:${col}` : ""}"></i></span>`;
+// Ein Balken, aufgeteilt nach Bereichen
+function catBar(cat, big = false) {
+  const tot = CATS.reduce((a, c) => a + (cat[c.k] || 0), 0);
+  if (!tot) return `<span class="muted small">–</span>`;
+  return `<span class="catbar ${big ? "big" : ""}">${CATS.filter(c => cat[c.k]).map(c => `<i style="width:${cat[c.k] / tot * 100}%;background:${c.col}" title="${esc(c.name)}: ${minTxt(cat[c.k])} min (${Math.round(cat[c.k] / tot * 100)} %)"></i>`).join("")}</span>`;
 }
-function howTable(how) {
-  const rows = Object.entries(HOW_INFO).map(([k, [ic, name, kind]]) => ({ k, ic, name, kind, ...(how[k] || { n: 0, ok: 0 }) }));
-  const max = Math.max(1, ...rows.map(r => r.n));
-  if (!rows.some(r => r.n)) return `<p class="muted" style="margin:0">Noch keine Antworten im gewählten Zeitraum.</p>`;
-  return `<div class="tbl-wrap"><table class="tbl stat-tbl"><thead><tr><th>Antwortart</th><th>Art</th><th>Antworten</th><th>richtig</th><th></th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${r.ic} ${esc(r.name)}</td><td><span class="pill ${r.kind === "mündlich" ? "oral" : r.kind === "schriftlich" ? "written" : ""}">${r.kind}</span></td><td>${r.n}</td><td>${r.n ? pct(r.ok, r.n) + " %" : "–"}</td><td class="bar-cell">${sbar(r.n, max, r.kind === "mündlich" ? "oral" : r.kind === "schriftlich" ? "written" : "")}</td></tr>`).join("")}
-  </tbody></table></div>`;
-}
-// Balken: schriftlich vs. mündlich
+const catLegend = cat => {
+  const tot = CATS.reduce((a, c) => a + (cat[c.k] || 0), 0);
+  return `<div class="cat-legend">${CATS.filter(c => c.k !== "rest" || cat.rest).map(c => `<span class="${cat[c.k] ? "" : "off"}"><i style="background:${c.col}"></i>${c.ic} ${esc(c.name)} <b>${cat[c.k] ? Math.round(cat[c.k] / tot * 100) + " %" : "–"}</b> <small>${minTxt(cat[c.k] || 0)} min</small></span>`).join("")}</div>`;
+};
+// Schriftlich vs. mündlich als Balken
 const splitBar = (w, o) => { const t = w + o; if (!t) return `<span class="muted small">–</span>`; const pw = Math.round(w / t * 100); return `<span class="split" title="schriftlich ${pw} % · mündlich ${100 - pw} %"><i class="written" style="width:${pw}%"></i><i class="oral" style="width:${100 - pw}%"></i></span><span class="small muted">✍️ ${w} · 🗣️ ${o}</span>`; };
+
+// Lernmöglichkeiten nach Bereichen gruppiert; nicht genutzte nur als Liste
+function actTable(act, kidsUsing) {
+  const used = k => (act[k]?.n || 0) > 0;
+  const max = Math.max(1, ...Object.values(act).map(v => v.sec || 0));
+  const groups = CATS.map(c => ({ c, rows: c.acts.filter(used).map(k => ({ k, ...act[k] })).sort((a, b) => b.sec - a.sec) })).filter(g => g.rows.length);
+  const unused = Object.keys(ACT_INFO).filter(k => !["other", "move"].includes(k) && !used(k));
+  if (!groups.length) return `<p class="muted" style="margin:0">Noch keine Daten im gewählten Zeitraum.</p>`;
+  const cols = kidsUsing ? 6 : 5;
+  return `<div class="tbl-wrap"><table class="tbl stat-tbl"><thead><tr><th>Lernmöglichkeit</th>${kidsUsing ? "<th>Kinder</th>" : ""}<th>Mal</th><th>Minuten</th><th>Treffer</th><th></th></tr></thead><tbody>
+    ${groups.map(({ c, rows }) => `<tr class="cat-row"><td colspan="${cols}"><i style="background:${c.col}"></i>${c.ic} ${esc(c.name)} <span class="muted small">· ${minTxt(rows.reduce((a, r) => a + r.sec, 0))} min</span></td></tr>
+      ${rows.map(r => `<tr><td class="act-name">${ACT_INFO[r.k][0]} ${esc(ACT_INFO[r.k][1])}</td>${kidsUsing ? `<td>${kidsUsing[r.k] || 0}</td>` : ""}<td>${r.n}</td><td>${minTxt(r.sec)}</td><td>${r.ans ? pct(r.ok, r.ans) + " %" : "–"}</td><td class="bar-cell">${sbar(r.sec, max, c.col)}</td></tr>`).join("")}`).join("")}
+  </tbody></table></div>
+  ${unused.length ? `<p class="small muted" style="margin:0">Noch nicht genutzt: ${unused.map(k => `${ACT_INFO[k][0]} ${esc(ACT_INFO[k][1])}`).join(" · ")}</p>` : ""}`;
+}
+// Antwortarten: schriftlich / mündlich / andere, nur benutzte Arten
+function howTable(how) {
+  const rows = Object.entries(HOW_INFO).map(([k, [ic, name, kind]]) => ({ k, ic, name, kind, ...(how[k] || { n: 0, ok: 0 }) })).filter(r => r.n);
+  if (!rows.length) return `<p class="muted" style="margin:0">Noch keine Antworten im gewählten Zeitraum.</p>`;
+  const max = Math.max(1, ...rows.map(r => r.n));
+  const col = kind => (kind === "mündlich" ? "#f08c00" : kind === "schriftlich" ? "#2f9e44" : "#868e96");
+  return `<div class="tbl-wrap"><table class="tbl stat-tbl"><thead><tr><th>Antwortart</th><th>Art</th><th>Antworten</th><th>richtig</th><th></th></tr></thead><tbody>
+    ${["schriftlich", "mündlich", "andere"].flatMap(kind => rows.filter(r => r.kind === kind).sort((a, b) => b.n - a.n)).map(r => `<tr><td>${r.ic} ${esc(r.name)}</td><td><span class="pill ${r.kind === "mündlich" ? "oral" : r.kind === "schriftlich" ? "written" : ""}">${r.kind}</span></td><td>${r.n}</td><td>${pct(r.ok, r.n)} %</td><td class="bar-cell">${sbar(r.n, max, col(r.kind))}</td></tr>`).join("")}
+  </tbody></table></div>`;
+}
 
 function statsTab(el) {
   T.statPeriod = T.statPeriod || "week";
   const inRange = statDays(T.statPeriod);
   const kids = T.students.map(s => ({ s, st: kidStats(T.progs[s.id] || {}, inRange) }));
-  const tot = { sec: 0, ans: 0, ok: 0, act: {}, how: {}, written: 0, oral: 0, oralMin: 0 }, kidsUsing = {};
+  const tot = { sec: 0, ans: 0, ok: 0, act: {}, how: {}, written: 0, oral: 0, oralMin: 0, cat: {} }, kidsUsing = {};
   for (const { st } of kids) {
     tot.sec += st.sec; tot.ans += st.ans; tot.ok += st.ok; tot.written += st.written; tot.oral += st.oral; tot.oralMin += st.oralMin;
     for (const [k, v] of Object.entries(st.act)) { const t = tot.act[k] || (tot.act[k] = { n: 0, sec: 0, ans: 0, ok: 0 }); t.n += v.n; t.sec += v.sec; t.ans += v.ans; t.ok += v.ok; if (v.n) kidsUsing[k] = (kidsUsing[k] || 0) + 1; }
     for (const [k, v] of Object.entries(st.how)) { const t = tot.how[k] || (tot.how[k] = { n: 0, ok: 0 }); t.n += v.n; t.ok += v.ok; }
+    for (const [k, v] of Object.entries(st.cat)) tot.cat[k] = (tot.cat[k] || 0) + v;
   }
   const active = kids.filter(k => k.st.days > 0).length;
   const maxMin = Math.max(1, ...kids.map(k => k.st.sec));
   const P = [["week", "Diese Woche"], ["4w", "Letzte 4 Wochen"], ["all", "Gesamt"]];
+  const kidRows = [...kids].sort((a, b) => b.st.sec - a.st.sec);
   el.innerHTML = `<div class="stack" style="gap:16px">
     <div class="t-panel"><div class="row between"><h2>📈 Statistik der Klasse</h2><div class="seg">${P.map(([k, n]) => `<button class="${T.statPeriod === k ? "on" : ""}" data-per="${k}">${n}</button>`).join("")}</div></div>
-      <p class="small muted" style="margin:0">Lernzeit, Antworten und Treffer gibt es für alle Tage. Welche Übung und welche Antwortart (schriftlich / mündlich) genutzt wurde, zählt die App ab dem ${new Date(STAT_START + "T12:00").toLocaleDateString("de")}.</p>
       <div class="kpis">
         <div class="kpi"><span class="l">Lernzeit gesamt</span><span class="v">${minOf(tot.sec)} min</span><span class="s">Ø ${minOf(tot.sec / Math.max(1, kids.length))} min pro Kind</span></div>
         <div class="kpi"><span class="l">Aktive Kinder</span><span class="v">${active} / ${kids.length}</span></div>
         <div class="kpi"><span class="l">Antworten</span><span class="v">${tot.ans}</span><span class="s">Treffer ${tot.ans ? pct(tot.ok, tot.ans) + " %" : "–"}</span></div>
         <div class="kpi"><span class="l">Schriftlich / mündlich</span><span class="v small-v">${splitBar(tot.written, tot.oral)}</span><span class="s">dazu ${tot.oralMin} min Hören & Sprechen</span></div>
       </div>
+      <h3 class="stat-h">Wofür wurde die Zeit genutzt?</h3>
+      ${catBar(tot.cat, true)}${catLegend(tot.cat)}
+      <p class="small muted" style="margin:0">Welche Übung und Antwortart genutzt wurde, zählt die App ab dem ${new Date(STAT_START + "T12:00").toLocaleDateString("de")}. Lernzeit, Antworten und Treffer gibt es für alle Tage.</p>
     </div>
-    <div class="stack" style="gap:16px">
-      <div class="t-panel"><h2>Lernmöglichkeiten</h2>${actTable(tot.act, kidsUsing)}</div>
-      <div class="t-panel"><h2>Antwortarten</h2>${howTable(tot.how)}<p class="small muted" style="margin:0">Schriftlich = aus dem Kopf, abgeschrieben, Buchstaben gelegt. Mündlich = ins Mikrofon gesprochen.</p></div>
-    </div>
-    <div class="t-panel"><h2>Kinder</h2>
-      <p class="small muted" style="margin:0">Tippe auf ein Kind für seine eigene Statistik.</p>
-      <div class="tbl-wrap"><table class="tbl stat-tbl"><thead><tr><th>Kind</th><th>Tage</th><th>Minuten</th><th>Antworten</th><th>Treffer</th><th>Schriftlich / mündlich</th><th>Am meisten genutzt</th></tr></thead><tbody>
-        ${kids.sort((a, b) => b.st.sec - a.st.sec).map(({ s, st }) => `<tr class="click" data-kid="${esc(s.id)}"><td><b>${esc(s.name)}</b></td><td>${st.days}</td><td>${minOf(st.sec)} ${sbar(st.sec, maxMin)}</td><td>${st.ans}</td><td>${st.ans ? pct(st.ok, st.ans) + " %" : "–"}</td><td>${splitBar(st.written, st.oral)}</td><td>${st.top ? `${ACT_INFO[st.top]?.[0] || ""} ${esc(ACT_INFO[st.top]?.[1] || st.top)}` : "–"}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Noch keine Kinder.</td></tr>`}
+    <div class="t-panel"><h2>👧 Kinder</h2>
+      <p class="small muted" style="margin:0">Der farbige Balken zeigt, womit das Kind seine Zeit verbracht hat (Farben wie oben). Tippe auf ein Kind für Details.</p>
+      <div class="tbl-wrap"><table class="tbl stat-tbl kid-tbl"><thead><tr><th>Kind</th><th>Tage</th><th>Minuten</th><th>Treffer</th><th>Zeit nach Bereichen</th><th>Schriftlich / mündlich</th><th>Liebste Übung</th></tr></thead><tbody>
+        ${kidRows.map(({ s, st }) => `<tr class="click" data-kid="${esc(s.id)}"><td><b>${esc(s.name)}</b></td><td>${st.days}</td><td>${minOf(st.sec)} ${sbar(st.sec, maxMin)}</td><td>${st.ans ? pct(st.ok, st.ans) + " %" : "–"}</td><td>${catBar(st.cat)}</td><td>${splitBar(st.written, st.oral)}</td><td>${st.top ? `${ACT_INFO[st.top]?.[0] || ""} ${esc(ACT_INFO[st.top]?.[1] || st.top)}` : "–"}</td></tr>`).join("") || `<tr><td colspan="7" class="muted">Noch keine Kinder.</td></tr>`}
       </tbody></table></div>
     </div>
+    <div class="t-panel"><h2>🧭 Lernmöglichkeiten</h2>${actTable(tot.act, kidsUsing)}</div>
+    <div class="t-panel"><h2>✍️ 🗣️ Antwortarten</h2>${howTable(tot.how)}<p class="small muted" style="margin:0">Schriftlich = aus dem Kopf, abgeschrieben, Buchstaben gelegt. Mündlich = ins Mikrofon gesprochen.</p></div>
   </div>`;
   $$("[data-per]", el).forEach(b => b.onclick = () => { T.statPeriod = b.dataset.per; statsTab(el); });
   $$("[data-kid]", el).forEach(tr => tr.onclick = () => {
@@ -1141,8 +1186,9 @@ function statsTab(el) {
         <div class="kpi"><span class="l">Antworten</span><span class="v">${st.ans}</span><span class="s">Treffer ${st.ans ? pct(st.ok, st.ans) + " %" : "–"}</span></div>
         <div class="kpi"><span class="l">Schriftlich / mündlich</span><span class="v small-v">${splitBar(st.written, st.oral)}</span><span class="s">dazu ${st.oralMin} min Hören & Sprechen</span></div>
       </div>
-      <h3 style="margin:4px 0 0">Lernmöglichkeiten</h3>${actTable(st.act)}
-      <h3 style="margin:4px 0 0">Antwortarten</h3>${howTable(st.how)}
+      <h3 class="stat-h">Wofür wurde die Zeit genutzt?</h3>${catBar(st.cat, true)}${catLegend(st.cat)}
+      <h3 class="stat-h">Lernmöglichkeiten</h3>${actTable(st.act)}
+      <h3 class="stat-h">Antwortarten</h3>${howTable(st.how)}
       <div class="row" style="justify-content:flex-end"><button class="btn green small" data-close="ok">Schließen</button></div></div>`);
   });
 }

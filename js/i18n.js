@@ -3,7 +3,7 @@
 //  t("deutscher Text {x}", {x}) liefert den Text in der gewählten Sprache.
 //  Fehlt eine Übersetzung, bleibt der deutsche Text stehen.
 // ---------------------------------------------------------------
-import { Device } from "./store.js?v=20261121a";
+import { Device } from "./store.js?v=20261123b";
 
 export const UI_LANGS = [
   { k: "de", flag: "🇩🇪", name: "Deutsch" },
@@ -614,4 +614,21 @@ const D = {
   "Farbe der Schuhe": ["Couleur des chaussures", "Cor dos sapatos"],
   "Farbe vom Extra": ["Couleur de l'extra", "Cor do extra"],
   "Ich schreibe selbst": ["J'écris moi-même", "Escrevo sozinho"],
+  "Gut gewusst! Schreib oder sprich das Wort jetzt – dann wandert es weiter.": ["Bien ! Écris ou dis le mot maintenant – ensuite, il avance.", "Muito bem! Agora escreve ou diz a palavra – depois ela avança."],
+  "Das Wort kommt gleich nochmal.": ["Le mot revient tout de suite.", "A palavra volta já."],
+  "Blitzlesen": ["Lecture éclair", "Leitura relâmpago"],
+  "Wort kurz sehen – erkennen": ["voir le mot vite – le reconnaître", "ver a palavra depressa – reconhecer"],
+  "Ein französisches Wort blitzt kurz auf. Lies es schnell – dann tippe an, was es bedeutet!": ["Un mot français apparaît très vite. Lis-le – puis appuie sur ce qu'il veut dire !", "Uma palavra francesa aparece muito depressa. Lê-a – depois toca no que significa!"],
+  "Wähle dein Tempo. Je schneller, desto mehr Punkte pro richtigem Wort.": ["Choisis ta vitesse. Plus c'est rapide, plus tu gagnes de points par bonne réponse.", "Escolhe a tua velocidade. Quanto mais rápido, mais pontos por palavra certa."],
+  "Langsam": ["Lent", "Devagar"],
+  "Mittel": ["Moyen", "Médio"],
+  "Schnell": ["Rapide", "Rápido"],
+  "{s} Sekunden": ["{s} secondes", "{s} segundos"],
+  "Punkt": ["point", "ponto"],
+  "Punkte": ["points", "pontos"],
+  "Rekord": ["Record", "Recorde"],
+  "Neuer Rekord!": ["Nouveau record !", "Novo recorde!"],
+  "Achtung …": ["Attention …", "Atenção …"],
+  "Das Wort war:": ["Le mot était :", "A palavra era:"],
+  "{p} Punkte im Tempo „{t}“": ["{p} points en vitesse « {t} »", "{p} pontos na velocidade «{t}»"],
 };

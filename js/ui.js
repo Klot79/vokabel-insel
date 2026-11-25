@@ -1,5 +1,5 @@
-import { esc } from "./util.js?v=20261121a";
-import { art, hat, hatStyle, bodySvg } from "./art.js?v=20261121a";
+import { esc } from "./util.js?v=20261123b";
+import { art, hat, hatStyle, bodySvg } from "./art.js?v=20261123b";
 
 export const $ = (s, el = document) => el.querySelector(s);
 export const $$ = (s, el = document) => [...el.querySelectorAll(s)];

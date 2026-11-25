@@ -1,19 +1,19 @@
-import { Store, Device, isCloud } from "./store.js?v=20261121a";
-import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261121a";
-import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261121a";
-import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261121a";
-import { currentGoal, der, unser, zum } from "./goal.js?v=20261121a";
-import { buildingSvg } from "./buildings.js?v=20261121a";
-import { uid } from "./util.js?v=20261121a";
-import { say, listen, canListen } from "./speech.js?v=20261121a";
-import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261121a";
+import { Store, Device, isCloud } from "./store.js?v=20261123b";
+import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261123b";
+import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261123b";
+import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261123b";
+import { currentGoal, der, unser, zum } from "./goal.js?v=20261123b";
+import { buildingSvg } from "./buildings.js?v=20261123b";
+import { uid } from "./util.js?v=20261123b";
+import { say, listen, canListen } from "./speech.js?v=20261123b";
+import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261123b";
 import {
   emptyProgress, lessonStats, overallStats, unlockedLessons, planLearn, markSeen, countAnswer, fallBack, promote,
   checkWritten, checkSpoken, logActivity, currentStreak, weekSummary, checkBadges, BADGES, wstate, shuffle,
   stripArticle, todayStr, DAY, NEEDED_TODAY, MIN_GAP, BOX_NAMES, wkey,
   weekState, weekLabel, schoolDay, perDayFor, newAllowed, sortLessons, DAILY_GOAL_SEC, todaySeconds, mondayOf,
   writePoint, WRITES_FOR_POINT, countCard, firstForm, forms, pairForms, spellDiff, closestForm, stripAccents, lev,
-} from "./srs.js?v=20261121a";
+} from "./srs.js?v=20261123b";
 
 // ---- Lernzeit heute: läuft während einer Übung live mit ----
 const liveSec = () => (S.prog ? todaySeconds(S.prog) : 0) + (S.actStart ? Math.round((Date.now() - S.actStart) / 1000) : 0);
@@ -523,7 +523,8 @@ function actsHtml(l) {
       ["memory", "games", "Memory", "Finde die Paare"],
       ["match", "postit", "Post-its zuordnen", "Wort zum Bild"],
       ["sort", "baskets", "Sortieren", canSortArticle(l) ? "le oder la?" : "kurz oder lang?"],
-      ["blitz", "flame", "Blitzrunde", "60 Sekunden"]]],
+      ["blitz", "flame", "Blitzrunde", "60 Sekunden"],
+      ["flash", "👁️", "Blitzlesen", "Wort kurz sehen – erkennen"]]],
     ["🧩", "Rätsel & Wortspiele", [
       ["snake", "🐍", "Schlangensätze", "Wörter trennen"],
       ["typo", "🔍", "Finde den Fehler", "richtig oder falsch?"],
@@ -539,7 +540,7 @@ function actsHtml(l) {
 }
 function bindActs(l) {
   const F = { words: wordList, memory: memoryGame, blitz, shower: vocabShower, match: matchGame, sort: sortGame, rec: recordShower, net: wordNet, paper: homeTest,
-    snake: snakeGame, typo: typoGame, leaf: leafGame, cross: crossGame, hang: hangGame };
+    flash: flashGame, snake: snakeGame, typo: typoGame, leaf: leafGame, cross: crossGame, hang: hangGame };
   $$(".act[data-k]").forEach(b => b.onclick = () => { S.actKind = b.dataset.k; F[b.dataset.k](l); });
 }
 function starHint(st) {
@@ -995,8 +996,8 @@ function runLearn(items, opts) {
           if (it.need <= 0) {
             it.done = true; st.doneWords++;
             // Lernkarten bringen ein Wort höchstens bis „morgen wieder“ – weiter nur mit Schreiben/Sprechen
-            if (!extra && wstate(S.prog, it.l.id, it.w.id).b <= 1) { promote(S.prog, it.l, it.w); toast(t("Für heute geschafft! Das Wort kommt morgen wieder."), 2200); }
-            else toast(t("Gut gewusst! Schreib das Wort jetzt noch aus dem Kopf – dann wandert es weiter."), 2600);
+            // Lernkarten = Selbsteinschätzung: das Wort wandert erst weiter, wenn es geschrieben oder gesprochen wurde
+            toast(t("Gut gewusst! Schreib oder sprich das Wort jetzt – dann wandert es weiter."), 2600);
           } else toast(t("Gut! Die Karte kommt gleich nochmal – nach ein paar anderen Karten."), 2200);
         } else {
           sfx.no();
@@ -1026,11 +1027,16 @@ function runLearn(items, opts) {
         else { after(); feedbackBox(false, it.w, "", next); }
       });
     }
-    recallTask(it, recallType(it), ctx, ({ ok, helped, how, note, heard, typed, pairs }) => {
+    recallTask(it, recallType(it), ctx, ({ ok, helped, how, note, heard, typed, pairs, spelling }) => {
       st.ans++;
       countAnswer(S.prog, it.l, it.w, ok); trackHow(how, ok);
       const fx = { heard: how === "speak" ? heard : "", typed, pairs, how };
       let keepMsg = "";
+      // Akzent oder Artikel vergessen: Hinweis, aber das Wort zählt noch nicht – es kommt gleich nochmal
+      if (ok && spelling) {
+        st.ok++; bonus(true); S.prog.typed++;
+        after(); return feedbackBox(true, it.w, `${note} ${t("Das Wort kommt gleich nochmal.")}`, next, 0, "", fx);
+      }
       if (ok) {
         st.ok++; st.coins += 1; bonus(true);
         if (how === "speak") S.prog.spoken++; else S.prog.typed++;
@@ -1123,7 +1129,7 @@ function runTest(l, mode) {
         if (how === "write" || (isLrs() && (how === "scramble" || how === "speak"))) { const r = writePoint(S.prog, l, w); wp += r.point; fx.wc = r.count; fx.point = r.point; fx.already = r.already; }
         const s = wstate(S.prog, l.id, w.id);
         if (s.b === 0) markSeen(S.prog, l, w);            // noch nie gelernt → erst „heute lernen“
-        else if (s.b < 2 || s.d <= Date.now()) promote(S.prog, l, w);
+        else if (s.b >= 2 && s.d <= Date.now()) promote(S.prog, l, w);   // nur schon gelernte, fällige Wörter
         if (how === "speak") S.prog.spoken++; else S.prog.typed++;
       } else fallBack(S.prog, l, w);
       i++; save();
@@ -2021,8 +2027,8 @@ function gameFb(ok, html, onNext) {
   fb.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 // Ergebnis am Ende eines Spiels
-function gameEnd(l, kind, ok, total, t0, extraHtml = "") {
-  const coins = earn(kind, ok * 2, 15);
+function gameEnd(l, kind, ok, total, t0, extraHtml = "", coinPts = null) {
+  const coins = earn(kind, coinPts ?? ok * 2, 15);
   logAct({ sec: Math.round((Date.now() - t0) / 1000), ans: total, ok });
   save(true);
   if (ok) { sfx.win(); confetti(ok === total ? 140 : 60); }
@@ -2297,6 +2303,68 @@ function hangGame(l) {
       else { b.classList.add("miss"); lives--; sfx.no(); $("#bal").innerHTML = balloons(); }
       $("#hw").innerHTML = hidden();
       if (solved()) end(true); else if (lives <= 0) end(false);
+    });
+  };
+  next();
+}
+
+// ---------- Blitzlesen: Wort blitzt kurz auf – je schneller das Tempo, desto mehr Punkte ----------
+const FLASH_TEMPI = [
+  { k: "slow", ic: "🐢", name: "Langsam", ms: 3000, pts: 1 },
+  { k: "mid", ic: "🐇", name: "Mittel", ms: 1500, pts: 2 },
+  { k: "fast", ic: "⚡", name: "Schnell", ms: 700, pts: 3 },
+];
+function flashGame(l) {
+  const pool = gameWords(l);
+  if (pool.length < 4) return tooFew(l, 4);
+  const best = S.prog.flashBest || (S.prog.flashBest = {});
+  gameFrame(t("Blitzlesen"), 0, 0, `
+    <span class="task-q">${t("Ein französisches Wort blitzt kurz auf. Lies es schnell – dann tippe an, was es bedeutet!")}</span>
+    <p class="center small muted" style="margin:0">${t("Wähle dein Tempo. Je schneller, desto mehr Punkte pro richtigem Wort.")}</p>
+    <div class="tempo-pick">${FLASH_TEMPI.map(x => `<button class="tempo" data-k="${x.k}"><span class="ic">${x.ic}</span><b>${t(x.name)}</b><small>${t("{s} Sekunden", { s: String(x.ms / 1000).replace(".", ",") })}</small><span class="pts">+${x.pts} ${tn(x.pts, "Punkt", "Punkte")}</span>${best[x.k] ? `<small class="rec">🏆 ${t("Rekord")}: ${best[x.k]}</small>` : ""}</button>`).join("")}</div>`, () => islandView(l));
+  $$(".tempo").forEach(b => b.onclick = () => flashRun(l, pool, FLASH_TEMPI.find(x => x.k === b.dataset.k)));
+}
+function flashRun(l, pool, tempo) {
+  const items = shuffle(pool).slice(0, 10);
+  const t0 = Date.now(); S.actStart = S.actStart || t0;
+  let k = 0, ok = 0, points = 0;
+  const finish = () => {
+    const best = S.prog.flashBest || (S.prog.flashBest = {});
+    const record = points > (best[tempo.k] || 0);
+    if (record) best[tempo.k] = points;
+    gameEnd(l, "flash", ok, items.length, t0, `<div class="fb-point">⚡ ${t("{p} Punkte im Tempo „{t}“", { p: points, t: t(tempo.name) })}</div>${record && points ? `<div class="feedback ok">🏆 ${t("Neuer Rekord!")}</div>` : `<p class="small muted" style="margin:0">${t("Rekord")}: ${best[tempo.k] || 0}</p>`}`, points);
+  };
+  const quit = () => (k ? finish() : leaveGame(l, t0));
+  const next = () => {
+    if (k >= items.length) return finish();
+    const it = items[k], w = it.w;
+    const opts = shuffle([it, ...distractors(it, 3, "tr")]);
+    const usePics = opts.every(o => hasPic(withDrawing(o.l, o.w)));
+    gameFrame(`${t("Blitzlesen")} · ${tempo.ic} ${t(tempo.name)}`, Math.round(k / items.length * 100), points, `
+      <div class="flash-stage" id="stage"><span class="flash-ready">${t("Achtung …")}</span></div>
+      <div class="flash-timer"><i id="ftime"></i></div>
+      <div class="choices flash-choices" id="choices" hidden>${opts.map((o, i) => `<button class="choice" data-i="${i}">${usePics ? `<span class="pic">${pic(withDrawing(o.l, o.w))}</span>` : esc(o.w.tr)}</button>`).join("")}</div>`, quit);
+    // kurz „Achtung“, dann blitzt das Wort für die gewählte Zeit auf
+    setTimeout(() => {
+      const st = $("#stage"); if (!st) return;
+      st.innerHTML = `<span class="flash-word">${esc(firstForm(w.fr))}</span>`;
+      const bar = $("#ftime"); bar.style.transition = `width ${tempo.ms}ms linear`; requestAnimationFrame(() => { bar.style.width = "0%"; });
+      setTimeout(() => {
+        if (!$("#stage")) return;
+        $("#stage").innerHTML = `<span class="flash-hidden">?</span>`;
+        $("#choices").hidden = false;
+      }, tempo.ms);
+    }, 700);
+    let done = false;
+    $$("#choices .choice").forEach(b => b.onclick = () => {
+      if (done) return; done = true;
+      const o = opts[+b.dataset.i], good = o.w === w;
+      b.classList.add(good ? "right" : "wrong");
+      if (!good) $$("#choices .choice").find(x => opts[+x.dataset.i].w === w)?.classList.add("right");
+      if (good) { ok++; points += tempo.pts; }
+      $("#stage").innerHTML = `<span class="flash-word shown">${esc(firstForm(w.fr))}</span>`;
+      gameFb(good, `<div class="fb-sol"><span class="small">${t("Das Wort war:")}</span><span class="sol">${esc(firstForm(w.fr))}</span><span class="small">${esc(w.tr)}</span>${good ? `<span class="pill green">+${tempo.pts}</span>` : ""}</div>`, () => { k++; next(); });
+      sayWord(firstForm(w.fr));
     });
   };
   next();
