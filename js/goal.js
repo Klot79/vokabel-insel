@@ -1,8 +1,9 @@
 // ================================================================
 //  Klassenziel: wöchentlich, gemeinsam, selbst-anpassend
 // ----------------------------------------------------------------
-//  • Punkte = Wörter, die ein Kind 3× richtig GESCHRIEBEN hat (Lernen/Testen, Mo–So).
-//  • Erste Woche: Startziel = 7 Wörter pro Kind (bei 22 Kindern 154).
+//  • Punkte: jedes Wort, das ein Kind aus dem Kopf richtig schreibt oder spricht (Lernen/Testen),
+//    zählt 1× pro Tag; jedes Spiel mit mindestens 50 % richtig gibt +1 (höchstens 3 pro Tag).
+//  • Erste Woche: Startziel = 10 Punkte pro Kind.
 //  • Jeden Montag passt sich das Ziel an die Vorwoche an:
 //      locker erreicht (≥150 %) → bis +50 %, höchstens 80 % des Erreichten
 //      erreicht            → bis +15 %, aber höchstens 90 % des Erreichten
@@ -13,8 +14,8 @@
 //  • Ergebnis des Glücksrads wird aus Klassencode + Woche berechnet –
 //    darum bleibt es bei jedem Kind auf demselben Feld stehen.
 // ================================================================
-import { Store } from "./store.js?v=20261123b";
-import { mondayOf, todayStr, DAY } from "./srs.js?v=20261123b";
+import { Store } from "./store.js?v=20261202b";
+import { mondayOf, todayStr, DAY } from "./srs.js?v=20261202b";
 
 export const BUILDINGS = [
   { key: "lighthouse", name: "Leuchtturm", g: "m" }, { key: "bridge", name: "Brücke", g: "f" }, { key: "castle", name: "Burg", g: "f" },
@@ -36,9 +37,9 @@ export const DEFAULT_REWARDS = [
   "Klassen-Karaoke: ein Lied mitsingen",
 ];
 
-export const START_PER_KID = 7;
+export const START_PER_KID = 10;
 export const START_TARGET = 154; // nur Anzeige-Fallback; tatsächlich 7 × Kinderzahl
-const MIN_PER_KID = 7, MAX_PER_KID = 30;
+const MIN_PER_KID = 10, MAX_PER_KID = 60;
 const UNIT = "w3"; // Version der Zählweise (Wörter 3× geschrieben)
 
 export function weekDays(mon) {

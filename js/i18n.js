@@ -3,7 +3,7 @@
 //  t("deutscher Text {x}", {x}) liefert den Text in der gewählten Sprache.
 //  Fehlt eine Übersetzung, bleibt der deutsche Text stehen.
 // ---------------------------------------------------------------
-import { Device } from "./store.js?v=20261123b";
+import { Device } from "./store.js?v=20261202b";
 
 export const UI_LANGS = [
   { k: "de", flag: "🇩🇪", name: "Deutsch" },
@@ -631,4 +631,7 @@ const D = {
   "Achtung …": ["Attention …", "Atenção …"],
   "Das Wort war:": ["Le mot était :", "A palavra era:"],
   "{p} Punkte im Tempo „{t}“": ["{p} points en vitesse « {t} »", "{p} pontos na velocidade «{t}»"],
+  "Dieses Wort hat heute schon für die Klasse gezählt.": ["Ce mot a déjà compté pour la classe aujourd'hui.", "Esta palavra já contou hoje para a turma."],
+  "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wort.": ["Comment ça compte : chaque mot que tu <b>écris ou dis juste de mémoire</b> aide la classe (1 fois par mot et par jour). Chaque jeu avec au moins la moitié juste donne <b>+1</b> (jusqu'à 3 par jour). Ta part cette semaine : <b>{n}</b> mot.", "Como conta: cada palavra que <b>escreves ou dizes certa de memória</b> ajuda a turma (1 vez por palavra e por dia). Cada jogo com pelo menos metade certa dá <b>+1</b> (até 3 por dia). A tua parte esta semana: <b>{n}</b> palavra."],
+  "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wörter.": ["Comment ça compte : chaque mot que tu <b>écris ou dis juste de mémoire</b> aide la classe (1 fois par mot et par jour). Chaque jeu avec au moins la moitié juste donne <b>+1</b> (jusqu'à 3 par jour). Ta part cette semaine : <b>{n}</b> mots.", "Como conta: cada palavra que <b>escreves ou dizes certa de memória</b> ajuda a turma (1 vez por palavra e por dia). Cada jogo com pelo menos metade certa dá <b>+1</b> (até 3 por dia). A tua parte esta semana: <b>{n}</b> palavras."],
 };

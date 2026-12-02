@@ -362,20 +362,16 @@ export function checkBadges(prog, lessons) {
   return fresh;
 }
 
-// ---- Klassenziel: ein Wort zählt, wenn es 3× richtig GESCHRIEBEN wurde ----
+// ---- Klassenziel: ein Wort zählt 1× pro Tag (aus dem Kopf geschrieben oder gesprochen) ----
 // (pro Wort höchstens 1 Klassenpunkt pro Woche – Wiederholen in späteren Wochen zählt wieder)
-export const WRITES_FOR_POINT = 3;
+export const WRITES_FOR_POINT = 1;
+// Klassenpunkt: jedes Wort zählt 1× pro Tag, wenn es aus dem Kopf richtig geschrieben oder gesprochen wurde
 export function writePoint(prog, l, w) {
   const k = wkey(l.id, w.id);
   const s = { ...wstate(prog, l.id, w.id) };
-  s.wc = (s.wc || 0) + 1;
-  const mon = mondayOf();
-  let point = 0, shown = s.wc, already = false;
-  if (s.wc >= WRITES_FOR_POINT) {
-    shown = WRITES_FOR_POINT;
-    if (s.cpw !== mon) { point = 1; s.cpw = mon; } else already = true;
-    s.wc = 0;
-  }
+  const today = todayStr();
+  if (s.cpd === today) return { point: 0, count: 0, already: true };
+  s.cpd = today;
   prog.words[k] = s;
-  return { point, count: shown, already };
+  return { point: 1, count: 0, already: false };
 }

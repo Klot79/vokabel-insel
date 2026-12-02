@@ -1,10 +1,10 @@
-import { Store, Device, isCloud } from "./store.js?v=20261123b";
-import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261123b";
-import { art, hat } from "./art.js?v=20261123b";
-import { currentGoal, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261123b";
-import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261123b";
-import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261123b";
-import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261123b";
+import { Store, Device, isCloud } from "./store.js?v=20261202b";
+import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261202b";
+import { art, hat } from "./art.js?v=20261202b";
+import { currentGoal, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261202b";
+import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261202b";
+import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261202b";
+import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261202b";
 
 // ---- Bilder speichern (hohe Auflösung, wenn der Online-Bildspeicher eingerichtet ist) ----
 async function storeImageFile(fileOrBlob) {
@@ -51,7 +51,7 @@ function searchImage(query, { title = "Bild suchen", alt = [], series = false } 
   });
 }
 const searchTerm = s => stripArticle(norm(String(s || "").split(/[\/;]/)[0]));
-import { say } from "./speech.js?v=20261123b";
+import { say } from "./speech.js?v=20261202b";
 
 const T = { cls: null, tab: "overview", students: [], lessons: [], progs: {}, back: null };
 // Fortschritt zurücksetzen: neuer Stand mit neuer Kennung – ein noch angemeldetes Kinder-Gerät
@@ -814,7 +814,7 @@ function settings(el) {
     <div class="t-panel"><h2>Klasse</h2>
       <div class="field"><label for="cn">Name</label><input class="input" id="cn" value="${esc(T.cls.name)}"></div>
       <h3 style="margin-top:6px">Klassenziel (pro Woche)</h3>
-      <p class="small muted" style="margin:0">Gezählt werden Wörter, die ein Kind in „Lernen“ oder „Testen“ <b>3× richtig geschrieben</b> hat (pro Wort höchstens 1× pro Woche, Mo–So). Mindestziel: 7 Wörter pro Kind = <b>${START_PER_KID * T.students.length}</b> für ${T.students.length} Kinder. Diese Woche: <b>${T.goal ? `${esc(T.goal.building.name)}, Ziel ${T.goal.target} Wörter, erreicht ${T.goal.achieved}` : "–"}</b>.</p>
+      <p class="small muted" style="margin:0">Gezählt wird jedes Wort, das ein Kind in „Lernen“ oder „Testen“ <b>richtig aus dem Kopf schreibt oder spricht</b> (1× pro Wort und Tag), dazu <b>+1</b> für jedes Spiel mit mindestens 50 % richtig (höchstens 3 pro Tag). Mindestziel: 7 Wörter pro Kind = <b>${START_PER_KID * T.students.length}</b> für ${T.students.length} Kinder. Diese Woche: <b>${T.goal ? `${esc(T.goal.building.name)}, Ziel ${T.goal.target} Wörter, erreicht ${T.goal.achieved}` : "–"}</b>.</p>
       <div class="field"><label for="gs">Startziel (erste Woche, mindestens ${START_PER_KID * T.students.length})</label><input class="input" id="gs" type="number" min="7" value="${g.unit === "w3" && g.start ? g.start : START_PER_KID * T.students.length}"></div>
       <label class="check"><input type="checkbox" id="ga" ${g.auto !== false ? "checked" : ""}> Ziel jeden Montag automatisch an die Klasse anpassen (empfohlen)</label>
       <div class="field"><label for="go">Ziel diese Woche selbst festlegen (leer = automatisch)</label><input class="input" id="go" type="number" min="7" value="${g.unit === "w3" && g.override ? g.override : ""}" placeholder="automatisch"></div>

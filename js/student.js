@@ -1,19 +1,19 @@
-import { Store, Device, isCloud } from "./store.js?v=20261123b";
-import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261123b";
-import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261123b";
-import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261123b";
-import { currentGoal, der, unser, zum } from "./goal.js?v=20261123b";
-import { buildingSvg } from "./buildings.js?v=20261123b";
-import { uid } from "./util.js?v=20261123b";
-import { say, listen, canListen } from "./speech.js?v=20261123b";
-import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261123b";
+import { Store, Device, isCloud } from "./store.js?v=20261202b";
+import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261202b";
+import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261202b";
+import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261202b";
+import { currentGoal, der, unser, zum } from "./goal.js?v=20261202b";
+import { buildingSvg } from "./buildings.js?v=20261202b";
+import { uid } from "./util.js?v=20261202b";
+import { say, listen, canListen } from "./speech.js?v=20261202b";
+import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261202b";
 import {
   emptyProgress, lessonStats, overallStats, unlockedLessons, planLearn, markSeen, countAnswer, fallBack, promote,
   checkWritten, checkSpoken, logActivity, currentStreak, weekSummary, checkBadges, BADGES, wstate, shuffle,
   stripArticle, todayStr, DAY, NEEDED_TODAY, MIN_GAP, BOX_NAMES, wkey,
   weekState, weekLabel, schoolDay, perDayFor, newAllowed, sortLessons, DAILY_GOAL_SEC, todaySeconds, mondayOf,
   writePoint, WRITES_FOR_POINT, countCard, firstForm, forms, pairForms, spellDiff, closestForm, stripAccents, lev,
-} from "./srs.js?v=20261123b";
+} from "./srs.js?v=20261202b";
 
 // ---- Lernzeit heute: läuft während einer Übung live mit ----
 const liveSec = () => (S.prog ? todaySeconds(S.prog) : 0) + (S.actStart ? Math.round((Date.now() - S.actStart) / 1000) : 0);
@@ -30,6 +30,12 @@ function logAct(o) {
     d.act = d.act || {};
     const a = d.act[k] || (d.act[k] = { n: 0, sec: 0, ans: 0, ok: 0 });
     a.n++; a.sec += o.sec || 0; a.ans += o.ans || 0; a.ok += o.ok || 0;
+    S.gamePoint = 0;
+    const NOT_GAME = ["learn", "test", "other", "shower", "rec", "paper", "words"];
+    if (!NOT_GAME.includes(k) && (o.ans || 0) > 0 && (o.ok || 0) / o.ans >= 0.5 && (d.gp || 0) < 3) {
+      d.gp = (d.gp || 0) + 1; d.wp = (d.wp || 0) + 1; S.gamePoint = 1;
+      if (S.goal) S.goal.achieved += 1;
+    }
   }
   return r;
 }
@@ -697,7 +703,7 @@ function feedbackBox(ok, w, msg, onNext, auto, memo, x = {}) {
     ${x.heard ? `<div class="fb-heard">${t("Du hast gesagt: „{x}“", { x: esc(x.heard) })}</div>` : !ok && x.how !== "speak" && (x.typed || x.pairs) ? diffBlock(x, w.fr) : ""}
     <div class="fb-sol"><span class="small">${t("So schreibt man es:")}</span><span class="sol">${esc(w.fr)}</span><button class="round-btn blue" id="solHear" aria-label="${t("So spricht man es aus")}">${ICON.speaker}</button><span class="small">${t("So spricht man es aus")}</span></div>
     ${dots}
-    ${x.point ? `<div class="fb-point">${art("rocket", "ic")} ${t("+1 Wort für die Klasse!")}</div>` : x.already ? `<div class="small">${t("Dieses Wort hat diese Woche schon für die Klasse gezählt.")}</div>` : ""}
+    ${x.point ? `<div class="fb-point">${art("rocket", "ic")} ${t("+1 Wort für die Klasse!")}</div>` : x.already ? `<div class="small">${t("Dieses Wort hat heute schon für die Klasse gezählt.")}</div>` : ""}
     ${!ok && memo ? `<span class="memo">${art("bulbArt", "ic")} ${esc(memo)}</span>` : ""}`;
   const btn = document.createElement("button");
   btn.className = `btn ${ok ? "green" : "coral"} big`; btn.textContent = t("Weiter");
@@ -1040,12 +1046,8 @@ function runLearn(items, opts) {
       if (ok) {
         st.ok++; st.coins += 1; bonus(true);
         if (how === "speak") S.prog.spoken++; else S.prog.typed++;
-        if ((how === "write" || (isLrs() && (how === "scramble" || how === "speak"))) && !helped) {
-          const r = writePoint(S.prog, it.l, it.w); st.wp += r.point; fx.wc = r.count; fx.point = r.point; fx.already = r.already;
-          // Klassenpunkt in einer Runde: das Wort bleibt, bis es 3× richtig geschrieben ist
-          const left = !r.point && !r.already ? WRITES_FOR_POINT - r.count : 0;
-          if (left > 0) { if (it.need - 1 < left) it.need = left + 1; it.forceWrite = true; keepMsg = t("Richtig! Noch {n}× schreiben – dann zählt das Wort für die Klasse.", { n: left }); }
-          if (r.point) it.forceWrite = false;
+        if ((how === "write" || how === "speak" || (isLrs() && how === "scramble")) && !helped) {
+          const r = writePoint(S.prog, it.l, it.w); st.wp += r.point; fx.point = r.point; fx.already = r.already;
         }
         if (helped) { after(); return feedbackBox(true, it.w, t("Mit Hilfe geschafft! Das Wort kommt gleich nochmal – dann ohne Hilfe."), next, 0, "", fx); }
         it.recalls++; it.need--;
@@ -1126,7 +1128,7 @@ function runTest(l, mode) {
       const fx = { heard: how === "speak" ? heard : "", typed, pairs, how };
       if (ok && !helped) {
         coins += 2;
-        if (how === "write" || (isLrs() && (how === "scramble" || how === "speak"))) { const r = writePoint(S.prog, l, w); wp += r.point; fx.wc = r.count; fx.point = r.point; fx.already = r.already; }
+        if (how === "write" || how === "speak" || (isLrs() && how === "scramble")) { const r = writePoint(S.prog, l, w); wp += r.point; fx.point = r.point; fx.already = r.already; }
         const s = wstate(S.prog, l.id, w.id);
         if (s.b === 0) markSeen(S.prog, l, w);            // noch nie gelernt → erst „heute lernen“
         else if (s.b >= 2 && s.d <= Date.now()) promote(S.prog, l, w);   // nur schon gelernte, fällige Wörter
@@ -1906,7 +1908,7 @@ function classPanel() {
       <div><b>${g.built.length}</b><span>${t(g.built.length === 1 ? "Bauwerk steht schon auf der Klassen-Insel" : "Bauwerke stehen schon auf der Klassen-Insel")}</span></div>
     </div>
     ${g.built.length ? `<div class="class-isle"><b>${t("Unsere Klassen-Insel")}</b><div class="built">${g.built.map(b => `<div class="built-item" title="${esc(bForms(b).name)} – ${esc(t(b.reward))}">${buildingSvg(b.key, 100, "small")}<small>${esc(bForms(b).name)}</small></div>`).join("")}</div></div>` : ""}
-    <span class="small muted">${tn(myPts, "So zählt es: Ein Wort hilft der Klasse, wenn du es <b>3× richtig geschrieben</b> hast. Dein Beitrag diese Woche: <b>{n}</b> Wort – jedes Kind schafft mindestens 7!", "So zählt es: Ein Wort hilft der Klasse, wenn du es <b>3× richtig geschrieben</b> hast. Dein Beitrag diese Woche: <b>{n}</b> Wörter – jedes Kind schafft mindestens 7!")}</span>
+    <span class="small muted">${tn(myPts, "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wort.", "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wörter.")}</span>
   </div>`;
 }
 function weekDaysPts(p, mon) {
@@ -2037,6 +2039,7 @@ function gameEnd(l, kind, ok, total, t0, extraHtml = "", coinPts = null) {
     <h1>${t(ok === total ? "Perfekt!" : ok >= total / 2 ? "Gut gemacht!" : "Weiter üben!")}</h1>
     <p class="muted" style="margin:0">${t("{a} von {b} richtig.", { a: ok, b: total })}</p>
     ${extraHtml}
+    ${S.gamePoint ? `<div class="fb-point">${art("rocket", "ic")} ${t("+1 Wort für die Klasse!")}</div>` : ""}
     <div class="reward-row"><span class="reward">${art("coin", "ic")} +${coins}</span></div>
     <button class="btn green big" id="done">${t("Weiter")}</button></div></div>`);
   $("#done").onclick = () => islandView(l);

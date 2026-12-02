@@ -852,3 +852,6 @@ html.big-text .task-q { font-size: 1.15em; }
 .flash-timer { height: 8px; background: #edf1f4; border-radius: 99px; overflow: hidden; }
 .flash-timer i { display: block; height: 100%; width: 100%; background: var(--orange); }
 .flash-choices[hidden] { display: none !important; }
+
+/* Drucken: Schraffur-Schicht weglassen, damit nie etwas schwarz gefüllt wird */
+@media print { .hd-ht, .hd-ht2 { display: none !important; } body.print-diploma, body.print-diploma .wrap { background: #fff !important; } }

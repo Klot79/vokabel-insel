@@ -4,16 +4,17 @@
 const K = "#24323f";
 const o = (w = 4) => `stroke="${K}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"`;
 // Handgezeichnet: zittrige Linien (Filter), zweite Skizzenlinie, Bleistift-Schraffur, harter Comic-Schatten
-const HD_STYLE = `<style>.hd-sk *{fill:none!important;stroke-width:1.3px!important;opacity:.5}.hd-ht *{fill:url(#hd-hatch)!important;stroke:none!important}.hd-ht [fill="none"]{fill:none!important}</style>`;
+const HD_STYLE = `<style>.hd-sk *{fill:none!important;stroke-width:1.3px!important;opacity:.5}.hd-ht-x *{fill:none!important;stroke:none!important}.hd-ht [fill="none"]{fill:none!important}</style>`;
 let hdN = 0;
 const svg = (vb, body) => {
   const id = "hd" + (hdN++), seed = hdN % 9;
   return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${HD_STYLE}<defs>`
-    + `<pattern id="hd-hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 1 H6" stroke="${K}" stroke-width="1" opacity=".16"/></pattern>`
+    + `<style>.${id}h *{fill:url(#${id}h)!important;stroke:none!important}.${id}h [fill="none"]{fill:none!important}</style>`
+    + `<pattern id="${id}h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(-35)"><path d="M0 1 H6" stroke="${K}" stroke-width="1" opacity=".16"/></pattern>`
     + `<filter id="${id}" x="-12%" y="-12%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="0.04" numOctaves="2" seed="${seed}" result="n"/>`
     + `<feDisplacementMap in="SourceGraphic" in2="n" scale="3.4" xChannelSelector="R" yChannelSelector="G" result="d"/>`
     + `<feDropShadow dx="2.6" dy="3" stdDeviation="0" flood-color="${K}" flood-opacity=".25"/></filter></defs>`
-    + `<g filter="url(#${id})">${body}<g class="hd-ht">${body}</g><g class="hd-sk" transform="translate(1.7 -1.3) rotate(.6)">${body}</g></g></svg>`;
+    + `<g filter="url(#${id})">${body}<g class="hd-ht ${id}h">${body}</g><g class="hd-sk" transform="translate(1.7 -1.3) rotate(.6)">${body}</g></g></svg>`;
 };
 // lässiges Auge: Mandelform, Pupille, schwerer Lidstrich oben
 // große runde Augen, winzige Pupille, dunkle Augenringe (skurriler Skizzen-Stil)
@@ -29,7 +30,7 @@ const shades = (x1, x2, y, r = 8) => {
 };
 
 // Figuren: skurriler Bleistift-Stil – Grau-/Papiertöne, nur „keep“-Farben bleiben bunt
-const HD_GOTH = `<style>.hd-sk2 *{fill:none!important;stroke-width:.9px!important;opacity:.55}.hd-ht2 *{fill:url(#hd-hatch2)!important;stroke:none!important}.hd-ht2 [fill="none"]{fill:none!important}</style>`;
+const HD_GOTH = `<style>.hd-sk2 *{fill:none!important;stroke-width:.9px!important;opacity:.55}.hd-ht2-x *{fill:none!important;stroke:none!important}.hd-ht2 [fill="none"]{fill:none!important}</style>`;
 function paper(hex) {
   const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
   const v = (0.5 + 0.48 * (0.299 * r + 0.587 * g + 0.114 * b) / 255) * 255;
@@ -42,10 +43,11 @@ const goth = (vb, body, keep = []) => {
     .replace(/stroke-width="4"/g, 'stroke-width="2.8"').replace(/stroke-width="3"/g, 'stroke-width="2.2"');
   const id = "hd" + (hdN++), seed = hdN % 9;
   return `<svg viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">${HD_GOTH}<defs>`
-    + `<pattern id="hd-hatch2" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><path d="M0 1 H4" stroke="${K}" stroke-width=".8" opacity=".22"/></pattern>`
+    + `<style>.${id}g *{fill:url(#${id}g)!important;stroke:none!important}.${id}g [fill="none"]{fill:none!important}</style>`
+    + `<pattern id="${id}g" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-40)"><path d="M0 1 H4" stroke="${K}" stroke-width=".8" opacity=".22"/></pattern>`
     + `<filter id="${id}" x="-12%" y="-12%" width="130%" height="130%"><feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves="3" seed="${seed}" result="n"/>`
     + `<feDisplacementMap in="SourceGraphic" in2="n" scale="3.8" xChannelSelector="R" yChannelSelector="G"/></filter></defs>`
-    + `<g filter="url(#${id})">${body}<g class="hd-ht2">${body}</g><g class="hd-sk2" transform="translate(1.4 -1.1) rotate(.8)">${body}</g><g class="hd-sk2" transform="translate(-1.2 .9) rotate(-.7)">${body}</g></g></svg>`;
+    + `<g filter="url(#${id})">${body}<g class="hd-ht2 ${id}g">${body}</g><g class="hd-sk2" transform="translate(1.4 -1.1) rotate(.8)">${body}</g><g class="hd-sk2" transform="translate(-1.2 .9) rotate(-.7)">${body}</g></g></svg>`;
 };
 
 // Gezeichnete Tiere (PNG) – in ein SVG gepackt, damit alle Größen im Layout gleich bleiben
@@ -203,9 +205,13 @@ const HATS = {
   "🏴‍☠️": svg("0 0 100 60", `<path d="M4 50 Q50 -6 96 50 Q50 40 4 50Z" fill="#343a40" ${o()}/><circle cx="50" cy="28" r="8" fill="#fff" ${o(2)}/><path d="M40 40 L60 34 M40 34 L60 40" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>`),
 };
 
+// Jedes eingesetzte Bild bekommt eigene Filter-/Muster-Namen. Sonst zeigen gleiche Bilder
+// auf das Muster eines anderen – ist das ausgeblendet (z. B. beim Drucken), wird die Fläche schwarz.
+let uq = 0;
+const fresh = s => { const map = {}; return s.replace(/\bhd(\d+)/g, m => map[m] || (map[m] = "hd" + (90000 + uq++))); };
 export function art(key, cls = "") {
   const s = ART[key];
-  if (s) return cls ? s.replace("<svg ", `<svg class="${cls}" `) : s;
+  if (s) return fresh(cls ? s.replace("<svg ", `<svg class="${cls}" `) : s);
   return key ? `<span class="${cls}" aria-hidden="true">${key}</span>` : "";
 }
 // ---------- Wo sitzt der Hut? (Kopfmitte x, Scheitel y, Kopfbreite w – in % des Tierbildes) ----------
@@ -237,7 +243,7 @@ export function hat(key, color = "") {
   const s = HATS[key];
   if (!s) return key ? `<span aria-hidden="true">${key}</span>` : "";
   const [m, sh] = HAT_MAIN[key] || [];
-  return recolor(s, m, sh, color);
+  return fresh(recolor(s, m, sh, color));
 }
 export const ANIMAL_KEYS = ["🦊", "🐈", "😺", "😸", "🐺", "🐢", "🐻", "🐬", "🦋", "🐧", "🐸", "🐙", "🦜", "🐼", "🦄", "🦖"];
 export const HAT_KEYS = Object.keys(HATS);
