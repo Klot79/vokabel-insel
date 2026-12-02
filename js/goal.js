@@ -14,8 +14,8 @@
 //  • Ergebnis des Glücksrads wird aus Klassencode + Woche berechnet –
 //    darum bleibt es bei jedem Kind auf demselben Feld stehen.
 // ================================================================
-import { Store } from "./store.js?v=20261202b";
-import { mondayOf, todayStr, DAY } from "./srs.js?v=20261202b";
+import { Store } from "./store.js?v=20261202c";
+import { mondayOf, todayStr, DAY } from "./srs.js?v=20261202c";
 
 export const BUILDINGS = [
   { key: "lighthouse", name: "Leuchtturm", g: "m" }, { key: "bridge", name: "Brücke", g: "f" }, { key: "castle", name: "Burg", g: "f" },
@@ -98,7 +98,7 @@ export async function currentGoal(cls, progs, kids) {
     if (!prevMon) target = start;
     else {
       const pw = weeks[prevMon];
-      if (pw.achieved == null) { pw.achieved = weekPoints(progs, prevMon); pw.reached = pw.achieved >= pw.target; pw.day = reachedDay(progs, prevMon, pw.target); }
+      if (pw.achieved == null) { pw.achieved = weekPoints(progs, prevMon) + (pw.bonus || 0); pw.reached = pw.achieved >= pw.target; pw.day = reachedDay(progs, prevMon, pw.target); }
       target = auto ? adapt(pw.target, pw.achieved, kids) : start;
     }
     weeks[mon] = { target, n: known.length };
@@ -107,14 +107,14 @@ export async function currentGoal(cls, progs, kids) {
   if (cls.goal?.unit === UNIT && cls.goal?.override && weeks[mon].target !== cls.goal.override) { weeks[mon].target = cls.goal.override; changed = true; }
   // Wochen vor der laufenden: Ergebnis festhalten (falls noch offen)
   for (const k of Object.keys(weeks)) if (k < mon && weeks[k].achieved == null) {
-    weeks[k].achieved = weekPoints(progs, k); weeks[k].reached = weeks[k].achieved >= weeks[k].target; weeks[k].day = reachedDay(progs, k, weeks[k].target); changed = true;
+    weeks[k].achieved = weekPoints(progs, k) + (weeks[k].bonus || 0); weeks[k].reached = weeks[k].achieved >= weeks[k].target; weeks[k].day = reachedDay(progs, k, weeks[k].target); changed = true;
   }
   if (changed) { try { await Store.put("class", "goals", rec); } catch {} }
 
   const order = Object.keys(weeks).sort();
   const builtBefore = order.filter(k => k < mon && weeks[k].reached).length;
   const w = weeks[mon];
-  const achieved = weekPoints(progs, mon);
+  const achieved = weekPoints(progs, mon) + (w.bonus || 0);   // Bonus der Lehrkraft zählt mit
   const reached = achieved >= w.target;
   const rewards = rewardsOf(cls);
   return {
@@ -124,6 +124,19 @@ export async function currentGoal(cls, progs, kids) {
     rewards, rewardIdx: wheelIndex(Store.code, mon, rewards.length),
     history: order.map(k => ({ mon: k, ...weeks[k] })),
   };
+}
+
+// Lehrkraft: Fortschritt der laufenden Woche einmalig auf einen Prozentsatz anheben (Bonuspunkte)
+export async function setWeekBonus(cls, progs, kids, pct) {
+  const g = await currentGoal(cls, progs, kids);              // legt die Woche an, falls nötig
+  let rec = null;
+  try { rec = await Store.getOne("class", "goals"); } catch {}
+  if (!rec?.weeks?.[g.mon]) throw new Error("Das Klassenziel dieser Woche wurde noch nicht angelegt.");
+  delete rec.id; delete rec._updated;
+  const w = rec.weeks[g.mon], pts = weekPoints(progs, g.mon);
+  w.bonus = Math.max(0, Math.ceil(w.target * pct / 100) - pts);
+  await Store.put("class", "goals", rec);
+  return currentGoal(cls, progs, kids);
 }
 
 // Artikel für Sätze: der/die/das, unser/unsere, zum/zur

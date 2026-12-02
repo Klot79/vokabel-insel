@@ -1,19 +1,19 @@
-import { Store, Device, isCloud } from "./store.js?v=20261202b";
-import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261202b";
-import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261202b";
-import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261202b";
-import { currentGoal, der, unser, zum } from "./goal.js?v=20261202b";
-import { buildingSvg } from "./buildings.js?v=20261202b";
-import { uid } from "./util.js?v=20261202b";
-import { say, listen, canListen } from "./speech.js?v=20261202b";
-import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261202b";
+import { Store, Device, isCloud } from "./store.js?v=20261202c";
+import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261202c";
+import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261202c";
+import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261202c";
+import { currentGoal, der, unser, zum } from "./goal.js?v=20261202c";
+import { buildingSvg } from "./buildings.js?v=20261202c";
+import { uid } from "./util.js?v=20261202c";
+import { say, listen, canListen } from "./speech.js?v=20261202c";
+import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261202c";
 import {
   emptyProgress, lessonStats, overallStats, unlockedLessons, planLearn, markSeen, countAnswer, fallBack, promote,
   checkWritten, checkSpoken, logActivity, currentStreak, weekSummary, checkBadges, BADGES, wstate, shuffle,
   stripArticle, todayStr, DAY, NEEDED_TODAY, MIN_GAP, BOX_NAMES, wkey,
   weekState, weekLabel, schoolDay, perDayFor, newAllowed, sortLessons, DAILY_GOAL_SEC, todaySeconds, mondayOf,
   writePoint, WRITES_FOR_POINT, countCard, firstForm, forms, pairForms, spellDiff, closestForm, stripAccents, lev,
-} from "./srs.js?v=20261202b";
+} from "./srs.js?v=20261202c";
 
 // ---- Lernzeit heute: läuft während einer Übung live mit ----
 const liveSec = () => (S.prog ? todaySeconds(S.prog) : 0) + (S.actStart ? Math.round((Date.now() - S.actStart) / 1000) : 0);

@@ -1,10 +1,10 @@
-import { Store, Device, isCloud } from "./store.js?v=20261202b";
-import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261202b";
-import { art, hat } from "./art.js?v=20261202b";
-import { currentGoal, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261202b";
-import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261202b";
-import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261202b";
-import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261202b";
+import { Store, Device, isCloud } from "./store.js?v=20261202c";
+import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261202c";
+import { art, hat } from "./art.js?v=20261202c";
+import { currentGoal, setWeekBonus, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261202c";
+import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261202c";
+import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261202c";
+import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261202c";
 
 // ---- Bilder speichern (hohe Auflösung, wenn der Online-Bildspeicher eingerichtet ist) ----
 async function storeImageFile(fileOrBlob) {
@@ -51,7 +51,7 @@ function searchImage(query, { title = "Bild suchen", alt = [], series = false } 
   });
 }
 const searchTerm = s => stripArticle(norm(String(s || "").split(/[\/;]/)[0]));
-import { say } from "./speech.js?v=20261202b";
+import { say } from "./speech.js?v=20261202c";
 
 const T = { cls: null, tab: "overview", students: [], lessons: [], progs: {}, back: null };
 // Fortschritt zurücksetzen: neuer Stand mit neuer Kennung – ein noch angemeldetes Kinder-Gerät
@@ -818,6 +818,9 @@ function settings(el) {
       <div class="field"><label for="gs">Startziel (erste Woche, mindestens ${START_PER_KID * T.students.length})</label><input class="input" id="gs" type="number" min="7" value="${g.unit === "w3" && g.start ? g.start : START_PER_KID * T.students.length}"></div>
       <label class="check"><input type="checkbox" id="ga" ${g.auto !== false ? "checked" : ""}> Ziel jeden Montag automatisch an die Klasse anpassen (empfohlen)</label>
       <div class="field"><label for="go">Ziel diese Woche selbst festlegen (leer = automatisch)</label><input class="input" id="go" type="number" min="7" value="${g.unit === "w3" && g.override ? g.override : ""}" placeholder="automatisch"></div>
+      <div class="field"><label for="gb">Fortschritt dieser Woche einmalig anheben auf … % (Bonus der Lehrkraft)</label>
+        <div class="row"><input class="input" id="gb" type="number" min="1" max="100" value="65" style="max-width:110px"><button class="btn blue small" id="gbGo" type="button">Anheben</button></div>
+        <small class="muted">Jetzt: ${T.goal ? `${Math.min(100, Math.round(T.goal.achieved / Math.max(1, T.goal.target) * 100))} % (${T.goal.achieved} / ${T.goal.target})` : "–"}. Gilt nur für diese Woche; die Kinder sehen den Balken sofort weiter oben.</small></div>
       ${hist.length > 1 ? `<div class="small muted">Verlauf: ${hist.map(h => `${h.mon.slice(8, 10)}.${h.mon.slice(5, 7)}.: ${h.achieved ?? "läuft"}/${h.target}${h.reached ? " ✓" : ""}`).join(" · ")}</div>` : ""}
       <div class="field"><label for="rw">Klassenbelohnungen fürs Glücksrad (eine pro Zeile, max. 12)</label><textarea class="input" id="rw" style="font-family:inherit;min-height:200px">${esc(rewardsOf(T.cls).join("\n"))}</textarea></div>
       <label class="check"><input type="checkbox" id="ao" ${T.cls.allOpen ? "checked" : ""}> Alle Inseln von Anfang an offen (sonst nacheinander)</label>
@@ -879,6 +882,14 @@ function settings(el) {
       Store.teacherLogout(); document.body.classList.remove("teacher-mode");
       toast("Die Klasse wurde vollständig gelöscht.", 4000); T.back();
     } catch (e) { toast("Löschen fehlgeschlagen: " + e.message, 6000); dashboard(); }
+  };
+  $("#gbGo").onclick = async () => {
+    const pct = Math.round(+$("#gb").value);
+    if (!(pct >= 1 && pct <= 100)) return toast("Bitte eine Zahl zwischen 1 und 100 eingeben.");
+    if (T.goal && Math.round(T.goal.achieved / Math.max(1, T.goal.target) * 100) >= pct) return toast("Das Klassenziel steht schon bei oder über diesem Wert.");
+    if (!await confirmBox(`Das Klassenziel dieser Woche einmalig auf ${pct} % anheben? Die fehlenden Punkte werden als Bonus der Lehrkraft gutgeschrieben.`, "Anheben")) return;
+    try { T.goal = await setWeekBonus(T.cls, Object.values(T.progs), T.students.length, pct); toast(`Klassenziel steht jetzt bei ${Math.min(100, Math.round(T.goal.achieved / Math.max(1, T.goal.target) * 100))} % ✔`); settings(el); }
+    catch (e) { toast(e.message, 4000); }
   };
   $("#sv").onclick = async () => {
     T.cls = { ...T.cls, name: $("#cn").value.trim() || T.cls.name, goal: { unit: "w3", start: Math.max(START_PER_KID * T.students.length, +$("#gs").value || 0), auto: $("#ga").checked, override: +$("#go").value > 0 ? Math.max(START_PER_KID * T.students.length, +$("#go").value) : null },
