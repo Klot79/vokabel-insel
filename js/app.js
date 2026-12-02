@@ -1,10 +1,10 @@
-import { Store, Device, isCloud } from "./store.js?v=20261202c";
-import { render, $, toast } from "./ui.js?v=20261202c";
-import { esc } from "./util.js?v=20261202c";
-import { art } from "./art.js?v=20261202c";
-import { studentLogin } from "./student.js?v=20261202c";
-import { teacherLogin } from "./teacher.js?v=20261202c";
-import { t, setLang, getLang, UI_LANGS } from "./i18n.js?v=20261202c";
+import { Store, Device, isCloud } from "./store.js?v=20261202d";
+import { render, $, toast } from "./ui.js?v=20261202d";
+import { esc } from "./util.js?v=20261202d";
+import { art } from "./art.js?v=20261202d";
+import { studentLogin } from "./student.js?v=20261202d";
+import { teacherLogin } from "./teacher.js?v=20261202d";
+import { t, setLang, getLang, UI_LANGS } from "./i18n.js?v=20261202d";
 
 const langRow = () => `<div class="lang-pick">${UI_LANGS.map(x => `<button class="lang-btn ${getLang() === x.k ? "on" : ""}" data-lang="${x.k}"><span class="flag-big">${x.flag}</span>${x.name}</button>`).join("")}</div>`;
 const bindLang = redraw => document.querySelectorAll("[data-lang]").forEach(b => b.onclick = () => { setLang(b.dataset.lang); document.documentElement.lang = getLang(); redraw(); });

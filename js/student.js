@@ -1,19 +1,19 @@
-import { Store, Device, isCloud } from "./store.js?v=20261202c";
-import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261202c";
-import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261202c";
-import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261202c";
-import { currentGoal, der, unser, zum } from "./goal.js?v=20261202c";
-import { buildingSvg } from "./buildings.js?v=20261202c";
-import { uid } from "./util.js?v=20261202c";
-import { say, listen, canListen } from "./speech.js?v=20261202c";
-import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261202c";
+import { Store, Device, isCloud } from "./store.js?v=20261202d";
+import { esc, pinHash, PIN_EMOJI, LANG_FLAG } from "./util.js?v=20261202d";
+import { render, $, $$, toast, modal, pic, hasPic, avatarHtml, avatarFull, sfx, confetti, ICON, stars, setSound, isSound } from "./ui.js?v=20261202d";
+import { art, hat, ANIMAL_KEYS, HAT_KEYS, OUTFIT, OUTFIT_DEFAULT, outfitPreview } from "./art.js?v=20261202d";
+import { currentGoal, periodPoints, der, unser, zum } from "./goal.js?v=20261202d";
+import { buildingSvg } from "./buildings.js?v=20261202d";
+import { uid } from "./util.js?v=20261202d";
+import { say, listen, canListen } from "./speech.js?v=20261202d";
+import { t, tn, setLang, getLang, UI_LANGS, bForms } from "./i18n.js?v=20261202d";
 import {
   emptyProgress, lessonStats, overallStats, unlockedLessons, planLearn, markSeen, countAnswer, fallBack, promote,
   checkWritten, checkSpoken, logActivity, currentStreak, weekSummary, checkBadges, BADGES, wstate, shuffle,
   stripArticle, todayStr, DAY, NEEDED_TODAY, MIN_GAP, BOX_NAMES, wkey,
   weekState, weekLabel, schoolDay, perDayFor, newAllowed, sortLessons, DAILY_GOAL_SEC, todaySeconds, mondayOf,
   writePoint, WRITES_FOR_POINT, countCard, firstForm, forms, pairForms, spellDiff, closestForm, stripAccents, lev,
-} from "./srs.js?v=20261202c";
+} from "./srs.js?v=20261202d";
 
 // ---- Lernzeit heute: läuft während einer Übung live mit ----
 const liveSec = () => (S.prog ? todaySeconds(S.prog) : 0) + (S.actStart ? Math.round((Date.now() - S.actStart) / 1000) : 0);
@@ -268,7 +268,7 @@ async function enter(student, back) {
   S.prog.memos = S.prog.memos || {};
   await loadDrawings();
   const allProgs = all.filter(p => p.id !== student.id).concat([S.prog]);
-  try { S.goal = await currentGoal(S.cls, allProgs, Math.max(1, students.length)); } catch (e) { S.goal = null; }
+  try { S.goal = await currentGoal(S.cls, allProgs, Math.max(1, students.length), lessons); } catch (e) { S.goal = null; }
   // Gemeinsamer Klassenfortschritt (ohne Namen – keine Rangliste)
   const others = all.filter(p => p.id !== student.id);
   S.classInfo = {
@@ -1883,7 +1883,7 @@ function classPanel() {
   const gp = Math.min(100, Math.round(g.achieved / Math.max(1, g.target) * 100));
   const left = Math.max(0, g.target - g.achieved);
   const reached = g.achieved >= g.target;
-  const myPts = weekDaysPts(S.prog, g.mon);
+  const myPts = periodPoints([S.prog], g.mon);
   const bf = bForms(g.building);
   const msg = reached ? t("Geschafft! {our} ist fertig!", bf) :
     gp >= 75 ? t("Fast fertig! Nur noch {n} Wörter.", { n: left }) :
@@ -1908,7 +1908,7 @@ function classPanel() {
       <div><b>${g.built.length}</b><span>${t(g.built.length === 1 ? "Bauwerk steht schon auf der Klassen-Insel" : "Bauwerke stehen schon auf der Klassen-Insel")}</span></div>
     </div>
     ${g.built.length ? `<div class="class-isle"><b>${t("Unsere Klassen-Insel")}</b><div class="built">${g.built.map(b => `<div class="built-item" title="${esc(bForms(b).name)} – ${esc(t(b.reward))}">${buildingSvg(b.key, 100, "small")}<small>${esc(bForms(b).name)}</small></div>`).join("")}</div></div>` : ""}
-    <span class="small muted">${tn(myPts, "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wort.", "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Dein Beitrag diese Woche: <b>{n}</b> Wörter.")}</span>
+    <span class="small muted">${tn(myPts, "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Das Bauwerk wächst, bis die nächste Vokabelliste kommt. Dein Beitrag: <b>{n}</b> Punkt.", "So zählt es: Jedes Wort, das du <b>richtig aus dem Kopf schreibst oder sprichst</b>, hilft der Klasse (1× pro Wort und Tag). Jedes Spiel mit mindestens der Hälfte richtig gibt <b>+1</b> (bis 3 pro Tag). Das Bauwerk wächst, bis die nächste Vokabelliste kommt. Dein Beitrag: <b>{n}</b> Punkte.")}</span>
   </div>`;
 }
 function weekDaysPts(p, mon) {

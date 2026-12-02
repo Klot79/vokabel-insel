@@ -1,21 +1,22 @@
 // ================================================================
-//  Klassenziel: wöchentlich, gemeinsam, selbst-anpassend
+//  Klassenziel: pro Vokabelliste, gemeinsam, selbst-anpassend
 // ----------------------------------------------------------------
 //  • Punkte: jedes Wort, das ein Kind aus dem Kopf richtig schreibt oder spricht (Lernen/Testen),
 //    zählt 1× pro Tag; jedes Spiel mit mindestens 50 % richtig gibt +1 (höchstens 3 pro Tag).
-//  • Erste Woche: Startziel = 10 Punkte pro Kind.
-//  • Jeden Montag passt sich das Ziel an die Vorwoche an:
+//  • Das Ziel läuft, bis die nächste Vokabelliste beginnt; dann neues Bauwerk bei 0.
+//  • Erste Liste: Startziel = 10 Punkte pro Kind.
+//  • Bei jeder neuen Liste passt sich das Ziel an die vorige an:
 //      locker erreicht (≥150 %) → bis +50 %, höchstens 80 % des Erreichten
 //      erreicht            → bis +15 %, aber höchstens 90 % des Erreichten
 //      ≥ 70 % geschafft    → bleibt gleich
 //      < 70 % geschafft    → bis −15 % (nie unter 110 % des Erreichten)
 //      niemand geübt       → bleibt gleich (Ferien)
-//    Grenzen: 7–30 Wörter pro Kind und Woche (mindestens 7 pro Kind).
+//    Grenzen: 10–60 Punkte pro Kind.
 //  • Ergebnis des Glücksrads wird aus Klassencode + Woche berechnet –
 //    darum bleibt es bei jedem Kind auf demselben Feld stehen.
 // ================================================================
-import { Store } from "./store.js?v=20261202c";
-import { mondayOf, todayStr, DAY } from "./srs.js?v=20261202c";
+import { Store } from "./store.js?v=20261202d";
+import { mondayOf, todayStr, DAY } from "./srs.js?v=20261202d";
 
 export const BUILDINGS = [
   { key: "lighthouse", name: "Leuchtturm", g: "m" }, { key: "bridge", name: "Brücke", g: "f" }, { key: "castle", name: "Burg", g: "f" },
@@ -77,66 +78,128 @@ function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.codePoint
 export function wheelIndex(code, mon, n) { return hash(`${String(code).toUpperCase()}|${mon}|belohnung`) % n; }
 export const rewardsOf = cls => (cls.rewards?.length ? cls.rewards : DEFAULT_REWARDS).slice(0, 12);
 
-// Ziel der laufenden Woche bestimmen (und abgeschlossene Wochen festhalten).
+// ---- Zeitraum = eine Vokabelliste -------------------------------------
+// Das Ziel läuft, bis die nächste Vokabelliste beginnt (neue Lektion oder
+// neue Wochen-Lektion). Dann beginnt ein neues Bauwerk bei 0.
+const listStart = l => l.week || (l.created ? todayStr(new Date(l.created)) : null);
+export function periodStart(lessons, since) {
+  const today = todayStr();
+  let s = null;
+  for (const l of lessons || []) {
+    if (!l.words?.length) continue;
+    const d = listStart(l);
+    if (d && d <= today && (!s || d > s)) s = d;
+  }
+  if (!s || (since && s < since)) s = since || mondayOf();
+  return s;
+}
+export function daysFrom(from, to = todayStr()) {
+  const out = [], a = new Date(from + "T12:00").getTime();
+  for (let i = 0; i < 400; i++) { const d = todayStr(new Date(a + i * DAY)); if (d > to) break; out.push(d); }
+  return out;
+}
+export function periodPoints(progs, from, to) {
+  let sum = 0;
+  for (const d of daysFrom(from, to)) for (const p of progs) sum += p.days?.[d]?.wp || 0;
+  return sum;
+}
+function periodReachedDay(progs, from, to, target, bonus = 0) {
+  let cum = bonus;
+  for (const d of daysFrom(from, to)) {
+    for (const p of progs) cum += p.days?.[d]?.wp || 0;
+    if (cum >= target) return d;
+  }
+  return null;
+}
+const dayBefore = d => todayStr(new Date(new Date(d + "T12:00").getTime() - DAY));
+
+// Ziel der laufenden Vokabelliste bestimmen (und abgeschlossene festhalten).
 // Gleiche Daten → gleiches Ergebnis auf jedem Gerät.
-export async function currentGoal(cls, progs, kids) {
-  const mon = mondayOf();
+export async function currentGoal(cls, progs, kids, lessons) {
   let rec = null;
   try { rec = await Store.getOne("class", "goals"); } catch {}
   rec = rec ? { weeks: {}, ...rec } : { weeks: {} };
   delete rec.id; delete rec._updated;
-  if (rec.unit !== UNIT) rec = { unit: UNIT, weeks: {} }; // neue Zählweise → neu beginnen
-  const weeks = rec.weeks;
+  if (rec.unit !== UNIT) rec = { unit: UNIT, weeks: {} };
   let changed = false;
+  const weeks = rec.weeks;
   const start = Math.max(START_PER_KID * kids, (cls.goal?.unit === UNIT && cls.goal?.start) || START_PER_KID * kids);
   const auto = cls.goal?.auto !== false;
-  const known = Object.keys(weeks).sort();
-  if (!weeks[mon]) {
-    // Vorwochen (bis zu 8) abschließen, damit die Kette der Anpassung stimmt
-    let prevMon = known.filter(k => k < mon).pop();
-    let target;
-    if (!prevMon) target = start;
-    else {
-      const pw = weeks[prevMon];
-      if (pw.achieved == null) { pw.achieved = weekPoints(progs, prevMon) + (pw.bonus || 0); pw.reached = pw.achieved >= pw.target; pw.day = reachedDay(progs, prevMon, pw.target); }
-      target = auto ? adapt(pw.target, pw.achieved, kids) : start;
+  // Umstellung von Wochen auf Vokabellisten: die laufende Woche wird übernommen
+  if (!rec.periods) {
+    const mon = mondayOf(), w = weeks[mon];
+    rec.since = mon; rec.periods = {};
+    // ältere Wochen abschließen
+    for (const k of Object.keys(weeks)) if (k < mon && weeks[k].achieved == null) {
+      weeks[k].achieved = weekPoints(progs, k) + (weeks[k].bonus || 0); weeks[k].reached = weeks[k].achieved >= weeks[k].target; weeks[k].day = reachedDay(progs, k, weeks[k].target);
     }
-    weeks[mon] = { target, n: known.length };
+    if (w) { rec.periods[mon] = { target: w.target, bonus: w.bonus || 0 }; delete weeks[mon]; }
     changed = true;
   }
-  if (cls.goal?.unit === UNIT && cls.goal?.override && weeks[mon].target !== cls.goal.override) { weeks[mon].target = cls.goal.override; changed = true; }
-  // Wochen vor der laufenden: Ergebnis festhalten (falls noch offen)
-  for (const k of Object.keys(weeks)) if (k < mon && weeks[k].achieved == null) {
-    weeks[k].achieved = weekPoints(progs, k) + (weeks[k].bonus || 0); weeks[k].reached = weeks[k].achieved >= weeks[k].target; weeks[k].day = reachedDay(progs, k, weeks[k].target); changed = true;
+  const periods = rec.periods;
+  const known = Object.keys(periods).sort();
+  let cur = periodStart(lessons, rec.since);
+  if (known.length && cur < known.at(-1)) cur = known.at(-1);   // nie rückwärts
+  if (!periods[cur]) {
+    const prevKey = known.filter(k => k < cur).pop();
+    let target = start;
+    if (prevKey) {
+      const pp = periods[prevKey];
+      if (pp.achieved == null) {
+        const end = dayBefore(cur);
+        pp.achieved = periodPoints(progs, prevKey, end) + (pp.bonus || 0);
+        pp.reached = pp.achieved >= pp.target; pp.day = periodReachedDay(progs, prevKey, end, pp.target, pp.bonus || 0); pp.end = end;
+      }
+      if (auto) target = adapt(pp.target, pp.achieved, kids);
+    } else {
+      // Vorgänger aus der alten Wochenzählung
+      const lastW = Object.keys(weeks).sort().pop();
+      if (lastW && auto) target = adapt(weeks[lastW].target, weeks[lastW].achieved || 0, kids);
+    }
+    periods[cur] = { target };
+    changed = true;
   }
+  // ältere, noch offene Zeiträume abschließen
+  const keys = Object.keys(periods).sort();
+  keys.forEach((k, i) => {
+    if (k < cur && periods[k].achieved == null) {
+      const end = dayBefore(keys[i + 1] || cur), p = periods[k];
+      p.achieved = periodPoints(progs, k, end) + (p.bonus || 0); p.reached = p.achieved >= p.target; p.day = periodReachedDay(progs, k, end, p.target, p.bonus || 0); p.end = end;
+      changed = true;
+    }
+  });
+  if (cls.goal?.unit === UNIT && cls.goal?.override && periods[cur].target !== cls.goal.override) { periods[cur].target = cls.goal.override; changed = true; }
   if (changed) { try { await Store.put("class", "goals", rec); } catch {} }
 
-  const order = Object.keys(weeks).sort();
-  const builtBefore = order.filter(k => k < mon && weeks[k].reached).length;
-  const w = weeks[mon];
-  const achieved = weekPoints(progs, mon) + (w.bonus || 0);   // Bonus der Lehrkraft zählt mit
-  const reached = achieved >= w.target;
+  const p = periods[cur];
+  const done = [
+    ...Object.keys(weeks).sort().filter(k => weeks[k].reached),
+    ...keys.filter(k => k < cur && periods[k].reached),
+  ];
+  const achieved = periodPoints(progs, cur) + (p.bonus || 0);   // Bonus der Lehrkraft zählt mit
+  const reached = achieved >= p.target;
   const rewards = rewardsOf(cls);
   return {
-    mon, target: w.target, achieved, reached, day: reached ? reachedDay(progs, mon, w.target) : null,
-    building: BUILDINGS[builtBefore % BUILDINGS.length],
-    built: order.filter(k => k < mon && weeks[k].reached).map((k, i) => ({ mon: k, ...BUILDINGS[i % BUILDINGS.length], reward: rewards[wheelIndex(Store.code, k, rewards.length)] })),
-    rewards, rewardIdx: wheelIndex(Store.code, mon, rewards.length),
-    history: order.map(k => ({ mon: k, ...weeks[k] })),
+    mon: cur, since: cur, target: p.target, achieved, reached,
+    day: reached ? periodReachedDay(progs, cur, todayStr(), p.target, p.bonus || 0) : null,
+    building: BUILDINGS[done.length % BUILDINGS.length],
+    built: done.map((k, i) => ({ mon: k, ...BUILDINGS[i % BUILDINGS.length], reward: rewards[wheelIndex(Store.code, k, rewards.length)] })),
+    rewards, rewardIdx: wheelIndex(Store.code, cur, rewards.length),
+    history: [...Object.keys(weeks).sort().map(k => ({ mon: k, week: true, ...weeks[k] })), ...keys.map(k => ({ mon: k, ...periods[k] }))],
   };
 }
 
-// Lehrkraft: Fortschritt der laufenden Woche einmalig auf einen Prozentsatz anheben (Bonuspunkte)
-export async function setWeekBonus(cls, progs, kids, pct) {
-  const g = await currentGoal(cls, progs, kids);              // legt die Woche an, falls nötig
+// Lehrkraft: Fortschritt der laufenden Vokabelliste einmalig auf einen Prozentsatz anheben (Bonuspunkte)
+export async function setWeekBonus(cls, progs, kids, pct, lessons) {
+  const g = await currentGoal(cls, progs, kids, lessons);     // legt den Zeitraum an, falls nötig
   let rec = null;
   try { rec = await Store.getOne("class", "goals"); } catch {}
-  if (!rec?.weeks?.[g.mon]) throw new Error("Das Klassenziel dieser Woche wurde noch nicht angelegt.");
+  if (!rec?.periods?.[g.mon]) throw new Error("Das Klassenziel wurde noch nicht angelegt.");
   delete rec.id; delete rec._updated;
-  const w = rec.weeks[g.mon], pts = weekPoints(progs, g.mon);
-  w.bonus = Math.max(0, Math.ceil(w.target * pct / 100) - pts);
+  const p = rec.periods[g.mon], pts = periodPoints(progs, g.mon);
+  p.bonus = Math.max(0, Math.ceil(p.target * pct / 100) - pts);
   await Store.put("class", "goals", rec);
-  return currentGoal(cls, progs, kids);
+  return currentGoal(cls, progs, kids, lessons);
 }
 
 // Artikel für Sätze: der/die/das, unser/unsere, zum/zur
