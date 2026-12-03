@@ -1,10 +1,10 @@
-import { Store, Device, isCloud } from "./store.js?v=20261202d";
-import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261202d";
-import { art, hat } from "./art.js?v=20261202d";
-import { currentGoal, setWeekBonus, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261202d";
-import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261202d";
-import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261202d";
-import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261202d";
+import { Store, Device, isCloud } from "./store.js?v=20261203c";
+import { esc, uid, sha, pinHash, randomPin, LANG_FLAG, LANG_NAME, PIN_NAMES } from "./util.js?v=20261203c";
+import { art, hat } from "./art.js?v=20261203c";
+import { currentGoal, setWeekBonus, DEFAULT_REWARDS, START_TARGET, START_PER_KID, rewardsOf, BUILDINGS } from "./goal.js?v=20261203c";
+import { render, $, $$, toast, modal, confirmBox, pic, avatarHtml, fmtMin, relDay } from "./ui.js?v=20261203c";
+import { lessonStats, weekSummary, currentStreak, emptyProgress, todayStr, DAY, wstate, stripArticle, norm, mondayOf, weekLabel, weekState, sortLessons, perDayFor } from "./srs.js?v=20261203c";
+import { fileToLines, splitLines, linesToPairs, prepareImage, matchImages, searchOpenverse, fetchImageBlob } from "./import.js?v=20261203c";
 
 // ---- Bilder speichern (hohe Auflösung, wenn der Online-Bildspeicher eingerichtet ist) ----
 async function storeImageFile(fileOrBlob) {
@@ -51,7 +51,7 @@ function searchImage(query, { title = "Bild suchen", alt = [], series = false } 
   });
 }
 const searchTerm = s => stripArticle(norm(String(s || "").split(/[\/;]/)[0]));
-import { say } from "./speech.js?v=20261202d";
+import { say } from "./speech.js?v=20261203c";
 
 const T = { cls: null, tab: "overview", students: [], lessons: [], progs: {}, back: null };
 // Fortschritt zurücksetzen: neuer Stand mit neuer Kennung – ein noch angemeldetes Kinder-Gerät
@@ -290,14 +290,11 @@ function overview(el) {
         </tr>`).join("") || `<tr><td colspan="9" class="muted">Noch keine Kinder angelegt.</td></tr>`}</tbody>
       </table></div>
     </div>
-    <div class="grid2">
+    <div>
       <div class="t-panel"><h2>Schwierige Wörter</h2>
         <p class="small muted" style="margin:0">Wörter mit den meisten Fehlern – gut für eine Wiederholung im Unterricht.</p>
         ${hard.length ? `<div class="tbl-wrap"><table class="tbl"><thead><tr><th></th><th>Wort</th><th>Bedeutung</th><th>Fehler</th><th>Kinder</th></tr></thead><tbody>
         ${hard.map(h => `<tr><td><span class="wpic" style="width:34px;height:34px;font-size:1.2rem">${pic(h.w)}</span></td><td><b>${esc(h.w.fr)}</b></td><td>${esc(h.w.tr)}</td><td>${Math.round(h.rate * 100)} %</td><td>${h.kids}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted">Noch nicht genug Daten.</p>`}
-      </div>
-      <div class="t-panel"><h2>Brauchen vielleicht Unterstützung</h2>
-        ${support.length ? support.map(r => `<div class="row between"><span class="row" style="gap:8px">${avatarHtml(r.p.avatar, "sm")} <b>${esc(r.s.name)}</b></span><span class="row" style="gap:6px">${r.inactive ? `<span class="pill warn">seit ${relDay(r.lastTs)} nicht geübt</span>` : ""}${r.acc != null && r.acc < 60 ? `<span class="pill bad">${r.acc} % Treffer</span>` : ""}</span></div>`).join("") : `<p class="muted">Alle Kinder sind gut dabei. 🎉</p>`}
       </div>
     </div>
   </div>`;
@@ -696,7 +693,8 @@ function diplomaTab(el) {
       <div class="t-panel"><div class="row between"><h2>Kinder (${names().filter(x => x.on).length})</h2><div class="row" style="gap:6px"><button class="btn ghost small" id="none">Keins</button><button class="btn ghost small" id="all">Alle</button></div></div>
         <p class="small muted" style="margin:0">Haken = Diplom drucken. Den Namen kannst du für das Diplom ändern (z. B. mit Nachnamen) – er wird nicht gespeichert.</p>
         <div class="dip-kids">${names().map(({ s, on, name }) => `<div class="dip-kid"><input type="checkbox" data-on="${esc(s.id)}" ${on ? "checked" : ""} aria-label="${esc(s.name)} drucken"><input class="input" data-name="${esc(s.id)}" value="${esc(name)}" maxlength="40"></div>`).join("") || `<span class="muted">Noch keine Kinder.</span>`}</div>
-        <button class="btn green" id="print" ${l && names().some(x => x.on) ? "" : "disabled"}>🖨 Diplome drucken</button>
+        <div class="row"><button class="btn green" id="dipPdf" ${l && names().some(x => x.on) ? "" : "disabled"}>⬇ Diplome als PDF herunterladen</button><button class="btn ghost" id="print" ${l && names().some(x => x.on) ? "" : "disabled"}>🖨 Direkt drucken</button></div>
+        <small class="muted">Tipp: Das PDF hat immer einen weißen Hintergrund. Öffne es danach und drucke es aus.</small>
       </div></div>
     <h2 class="section-title no-print" style="margin-top:16px">Vorschau</h2>
     <div class="dip-sheets">${l ? names().filter(x => x.on).map(x => diplomaSheet(x.s, x.name, l, D)).join("") : `<p class="muted">Bitte zuerst eine Lektion anlegen.</p>`}</div>`;
@@ -707,10 +705,65 @@ function diplomaTab(el) {
     $$("[data-name]", el).forEach(i => i.onchange = () => { keep(); D.pick[i.dataset.name] = { ...(D.pick[i.dataset.name] || {}), name: i.value.trim() }; draw(); });
     $("#all").onclick = () => { keep(); T.students.forEach(s => D.pick[s.id] = { ...(D.pick[s.id] || {}), on: true }); draw(); };
     $("#none").onclick = () => { keep(); T.students.forEach(s => D.pick[s.id] = { ...(D.pick[s.id] || {}), on: false }); draw(); };
+    $("#dipPdf").onclick = async () => {
+      keep(); draw();
+      const b = $("#dipPdf"), txt = b.textContent; b.disabled = true; b.textContent = "⏳ PDF wird erstellt …";
+      try { await diplomaPdf(l ? `Diplome-${l.title}` : "Diplome", (i, n) => { const x = $("#dipPdf"); if (x) x.textContent = `⏳ Diplom ${i} von ${n} …`; }); toast("PDF heruntergeladen ✔"); }
+      catch (e) { toast("PDF konnte nicht erstellt werden: " + (e.message || e), 5000); }
+      finally { const nb = $("#dipPdf"); if (nb) { nb.disabled = false; nb.textContent = txt; } }
+    };
     $("#print").onclick = () => { keep(); draw(); document.body.classList.add("print-diploma"); setTimeout(() => { window.print(); document.body.classList.remove("print-diploma"); }, 300); };
   };
   draw();
 }
+// Diplome als PDF (ein Bild pro Seite, weißer Hintergrund) – unabhängig vom Druckdialog des Geräts
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    if (document.querySelector(`script[src="${src}"]`)) return res();
+    const s = document.createElement("script"); s.src = src; s.onload = () => res(); s.onerror = () => rej(new Error("Keine Internetverbindung?"));
+    document.head.appendChild(s);
+  });
+}
+const toDataUrl = url => fetch(url).then(r => r.blob()).then(b => new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); }));
+async function diplomaPdf(fileName, progress) {
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js");
+  await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js");
+  const sheets = $$(".dip-sheets .diploma");
+  if (!sheets.length) throw new Error("Kein Kind ausgewählt.");
+  const host = document.createElement("div"); host.className = "dip-export"; document.body.appendChild(host);
+  const pdf = new window.jspdf.jsPDF({ unit: "mm", format: "a4", orientation: "portrait" });
+  const cache = {};
+  const data = async href => cache[href] || (cache[href] = await toDataUrl(href));
+  try {
+    for (let i = 0; i < sheets.length; i++) {
+      progress?.(i + 1, sheets.length);
+      const c = sheets[i].cloneNode(true);
+      // Bleistift-Effekte weglassen (Filter und Schraffur drucken auf manchen Geräten schwarz)
+      c.querySelectorAll("[filter]").forEach(e => e.removeAttribute("filter"));
+      c.querySelectorAll(".hd-ht, .hd-ht2").forEach(e => e.parentNode.removeChild(e));
+      // Bild-SVGs (nur ein <image>) als echtes <img> einsetzen, übrige Bilder einbetten
+      for (const sv of [...c.querySelectorAll("svg")]) {
+        const im = sv.querySelector("image");
+        if (!im || sv.querySelectorAll("*").length > 1) continue;
+        const img = document.createElement("img");
+        img.src = await data(im.getAttribute("href") || im.getAttribute("xlink:href"));
+        img.style.cssText = "width:100%;height:100%;object-fit:contain;display:block";
+        sv.replaceWith(img);
+      }
+      for (const im of c.querySelectorAll("svg image")) {
+        const href = im.getAttribute("href");
+        if (href && !href.startsWith("data:")) im.setAttribute("href", await data(href));
+      }
+      host.replaceChildren(c);
+      await new Promise(r => setTimeout(r, 80));
+      const cv = await window.html2canvas(c, { scale: 2, backgroundColor: "#ffffff", useCORS: true, logging: false });
+      if (i) pdf.addPage();
+      pdf.addImage(cv.toDataURL("image/jpeg", 0.92), "JPEG", 0, 0, 210, 297);
+    }
+  } finally { host.parentNode && host.parentNode.removeChild(host); }
+  pdf.save(fileName.replace(/[\\/:*?"<>|]+/g, "-") + ".pdf");
+}
+
 function diplomaSheet(s, name, l, D) {
   const prog = T.progs[s.id] || emptyProgress();
   const ls = lessonStats(prog, l), st = ls.stars;
@@ -1015,7 +1068,7 @@ function reportsTab(el) {
     <div class="t-panel no-print">
       <div class="row between"><h2>Wochenberichte</h2>
         <label class="check"><input type="checkbox" id="repOn" ${on ? "checked" : ""}> automatisch jeden Montag ab 7:00</label></div>
-      <p class="small muted" style="margin:0">Der Bericht fasst die vergangene Schulwoche zusammen: Übungstage, Übungszeit, Treffer, gelernte Wörter, Tests, schwierige Wörter und wer Unterstützung brauchen könnte. Er wird beim ersten Öffnen des Lehrerbereichs ab Montag 7:00 erstellt und gespeichert – der Inhalt ist immer genau die Vorwoche.</p>
+      <p class="small muted" style="margin:0">Der Bericht fasst die vergangene Schulwoche zusammen: Übungstage, Übungszeit, Treffer, gelernte Wörter, Tests und schwierige Wörter. Er wird beim ersten Öffnen des Lehrerbereichs ab Montag 7:00 erstellt und gespeichert – der Inhalt ist immer genau die Vorwoche.</p>
       <div class="row"><button class="btn blue small" id="nowRep">Laufende Woche ansehen</button></div>
     </div>
     <div class="t-panel"><h2>Gespeicherte Berichte</h2>
@@ -1049,9 +1102,8 @@ function showReport(r, live = false) {
       </tbody></table></div>
       <p class="small muted" style="margin:0">„gelernt“ = Wörter, die diese Woche geübt wurden und mindestens 2× richtig sitzen. „Wochen-Lektion“ = Anteil gelernter Wörter.</p>
     </div>
-    <div class="grid2">
+    <div>
       <div class="t-panel"><h2>Schwierige Wörter der Woche</h2>${r.hard.length ? `<table class="tbl"><thead><tr><th>Wort</th><th>Bedeutung</th><th>Kinder mit Fehlern</th></tr></thead><tbody>${r.hard.map(h => `<tr><td><b>${esc(h.fr)}</b></td><td>${esc(h.tr)}</td><td>${h.kids}</td></tr>`).join("")}</tbody></table><p class="small muted" style="margin:0">Gut für eine kurze Wiederholung im Unterricht (z. B. als Bewegungsspiel oder Vokabeldusche).</p>` : `<p class="muted">Keine auffälligen Wörter.</p>`}</div>
-      <div class="t-panel"><h2>Brauchen vielleicht Unterstützung</h2>${r.attention.length ? r.attention.map(a => `<div class="row between"><b>${esc(a.name)}</b><span class="pill warn">${esc(a.why)}</span></div>`).join("") : `<p class="muted">Alle Kinder waren gut dabei. 🎉</p>`}</div>
     </div></div>`;
   $("#back").onclick = () => reportsTab(el);
   $("#print").onclick = () => window.print();

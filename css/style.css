@@ -855,3 +855,13 @@ html.big-text .task-q { font-size: 1.15em; }
 
 /* Drucken: Schraffur-Schicht weglassen, damit nie etwas schwarz gefüllt wird */
 @media print { .hd-ht, .hd-ht2 { display: none !important; } body.print-diploma, body.print-diploma .wrap { background: #fff !important; } }
+
+/* Diplom-Export (PDF): feste A4-Größe, weißer Hintergrund, außerhalb des Bildschirms */
+.dip-export { position: fixed; left: -12000px; top: 0; width: 794px; background: #fff; }
+.dip-export .diploma { width: 794px; height: 1123px; max-width: none; aspect-ratio: auto; border-radius: 0; box-shadow: none; padding: 26px; }
+.dip-export .dip-title { font-size: 61px; } .dip-export .dip-name { font-size: 45px; } .dip-export .dip-text { font-size: 20px; }
+.dip-export .dip-fox { width: 400px; max-width: none; } .dip-export .dip-corner { font-size: 24px; }
+.dip-export .dip-total { font-size: 24px; } .dip-export .dip-stars svg { width: 60px; height: 60px; }
+@media print { body.print-diploma [filter] { filter: none !important; } }
+.dip-export .dip-rays { width: 560px; height: 560px; aspect-ratio: auto; left: calc(50% - 280px); top: calc(50% - 291px); transform: none; }
+.dip-export .diploma { background-image: radial-gradient(circle at 10% 8%, #ffe08a 0 6%, rgba(255,224,138,0) 6.5%), radial-gradient(circle at 92% 12%, #b2f2bb 0 5%, rgba(178,242,187,0) 5.5%), radial-gradient(circle at 8% 92%, #a5d8ff 0 7%, rgba(165,216,255,0) 7.5%), radial-gradient(circle at 94% 90%, #ffc9c9 0 6%, rgba(255,201,201,0) 6.5%); }
